@@ -250,6 +250,10 @@ a{color:var(--slate)}
 .codes-form{display:flex;flex-direction:column;gap:10px}
 /* Grab codes: gold, so it's clear this part handles real vouchers */
 .box.codes-box{background:#FBF3E2;border:1.5px solid #C99A45}
+.codes-warn{margin:12px 0 4px;display:grid;gap:8px}
+.codes-warn p{margin:0;padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.45}
+.codes-warn .bad{background:#FBE3DC;border:1.5px solid #D9826A;color:#7A2410}
+.codes-warn .low{background:#FBF0DC;border:1.5px solid #E3B866;color:#6B4A12}
 .box.codes-box h2{color:#7A5418}
 .codes-box .stock li{border-color:#E7D2A6}
 .btn-gold{background:#B18854;color:#241C14}
@@ -284,9 +288,9 @@ a{color:var(--slate)}
   .likes{width:100%}
 }
 </style>
-<script src="../vendor/supabase.js?v=2026112815"></script>
-<script src="../config.js?v=2026112815"></script>
-<script src="../wishtree.js?v=2026112815"></script>
+<script src="../vendor/supabase.js?v=2026113016"></script>
+<script src="../config.js?v=2026113016"></script>
+<script src="../wishtree.js?v=2026113016"></script>
 </head>
 <body>
 <div id="demoBar" class="demo-bar" role="status" hidden><span class="pv">PREVIEW</span>Sample messages only; your decisions stay on this device. Any password opens it here. Once the Wish Tree opens, only the Approvals password does.</div>
@@ -462,7 +466,8 @@ a{color:var(--slate)}
         <section class="dv-main" aria-label="Winners">
           <div class="box">
             <h2>Draw winners</h2>
-            <p class="small" id="drawHelp">One click gives <b>one day's winners</b> for this country. Draw ahead (today and up to a week ahead, one day after another), so the team has time to check them: use <b>Copy list</b> or <b>Download list</b> on that day, check every BMS is real, tick <b>BMS checked</b>, then approve. Approved winners show on the tree at <b>9 am Malaysia time</b> on their day, and each gets a Grab code that only their own phone can open.</p>
+            <p class="small" id="drawHelp">The draws are <b>every Friday</b> (4, 11, 18 and 25 December). One click gives <b>one Friday's winners</b> for this country. Draw ahead (up to a week ahead, for example on Thursday), so the team has time to check them: use <b>Copy list</b> or <b>Download list</b>, check every BMS is real, tick <b>BMS checked</b>, then approve. Approved winners show on the tree at <b>9 am Malaysia time</b> that Friday, and each gets a Grab code that only their own phone can open.</p>
+            <div id="codesWarn" class="codes-warn" role="status" hidden></div>
             <div class="draw-row">
               <select id="drawDay" aria-label="Day to draw"></select>
               <button type="button" id="drawBtn" class="btn btn-slate">Draw</button>
@@ -483,7 +488,7 @@ a{color:var(--slate)}
           <div class="box">
             <h2>The plan</h2>
             <ul id="planRows" class="plan"></ul>
-            <p class="small" id="planNote">A day with too few people carries its prizes to the next draw. No one wins twice: anyone drawn once (also when redrawn) is out of later draws. <b>Most liked</b> is the top of the Most liked list when you press Draw (at least 1 like; same likes, the one approved first).</p>
+            <p class="small" id="planNote">A draw with too few people carries its prizes to the next Friday. No one wins twice: anyone drawn once (also when redrawn) is out of later draws. <b>Most liked</b> is the top of the Most liked list when you press Draw (at least 1 like; same likes, the one approved first).</p>
           </div>
 
           <div class="box codes-box" id="codesBox">
@@ -514,6 +519,16 @@ a{color:var(--slate)}
             <p class="small">The code opens on the phone they used for the wish or the likes. On a new phone or after clearing the browser, they can't open it. Check their BMS on WhatsApp, then use <b>Show code</b> and send it to them. It then counts as given, and your name is logged.</p>
             <p class="small"><b>Redraw</b> replaces a winner with a new draw from the same pool, for example a leader or organizer, or a code not opened after 3 days. It needs a reason, and it isn't possible once the code was opened.</p>
             <div class="pz-tools"><button type="button" id="drawCsv" class="btn btn-ghost">Download winners list</button></div>
+          </div>
+          <div class="box codes-box" id="unclaimedBox">
+            <h2>At the end: prizes not received</h2>
+            <p class="small">A sheet of every approved winner who hasn't opened their prize yet, in Malaysia and Thailand, <b>with their Grab code</b>, so the team can send them. It doesn't mark the codes as given: winners can still open them on their phones.</p>
+            <div id="unclaimedAsk" class="gold-note" hidden>
+              <p class="small"><b>This sheet has live Grab codes.</b> Keep it private, don't forward it, and delete it once the codes are sent. Your name is logged.</p>
+              <div class="pz-tools"><button type="button" id="unclaimedGo" class="btn btn-gold">Download the sheet</button><button type="button" id="unclaimedNo" class="btn btn-ghost">Cancel</button></div>
+            </div>
+            <div class="pz-tools"><button type="button" id="unclaimedBtn" class="btn btn-gold">Download prizes not received</button></div>
+            <p id="unclaimedMsg" class="small" role="status"></p>
           </div>
         </aside>
       </div>
@@ -1228,14 +1243,37 @@ a{color:var(--slate)}
     return i === -1 ? 99 : i;
   }
 
-  // What one click on Draw gives for that day (same sums as the database: that day's share plus anything
-  // left over from earlier days, never more than the plan's total)
+  // The draw days of a country's plan: first_day, then every every_days days (Fridays), up to last_day
+  function planOf(country) { return ((D.data && D.data.plan) || []).filter(function (p) { return p.country === country; }); }
+  function schedOf(country) {
+    var pl = planOf(country), s = { first: '', last: '', every: 1 };
+    pl.forEach(function (p) {
+      if (!s.first || p.first_day < s.first) s.first = p.first_day;
+      if (!s.last || p.last_day > s.last) s.last = p.last_day;
+      s.every = Math.max(s.every, p.every_days || 1);
+    });
+    return s;
+  }
+  function isDrawDay(s, day) { return !!s.first && day >= s.first && day <= s.last && dayDiff(s.first, day) % s.every === 0; }
+  // how many draws of a plan line up to and including day
+  function drawsTo(pl, day) {
+    if (day < pl.first_day) return 0;
+    return Math.floor(dayDiff(pl.first_day, day < pl.last_day ? day : pl.last_day) / (pl.every_days || 1)) + 1;
+  }
+  function everyText(p) {
+    var ev = p.every_days || 1;
+    if (ev === 1) return 'a day';
+    if (ev === 7) return 'every ' + new Date(p.first_day + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+    return 'every ' + ev + ' days';
+  }
+  // What one click on Draw gives for that draw day (same sums as the database: that draw's share plus anything
+  // left over from earlier draws, never more than the plan's total)
   function needFor(country, day) {
     var by = [], total = 0;
     var ws = winnersOf(country);
-    ((D.data && D.data.plan) || []).filter(function (p) { return p.country === country; }).forEach(function (pl) {
-      var tot = pl.per_day * (dayDiff(pl.first_day, pl.last_day) + 1);
-      var cum = day < pl.first_day ? 0 : pl.per_day * (dayDiff(pl.first_day, day < pl.last_day ? day : pl.last_day) + 1);
+    planOf(country).forEach(function (pl) {
+      var tot = pl.per_day * drawsTo(pl, pl.last_day);
+      var cum = pl.per_day * drawsTo(pl, day);
       var upto = 0, all = 0;
       ws.forEach(function (w) {
         if (w.pool !== pl.pool || w.status === 'redrawn') return;
@@ -1253,17 +1291,16 @@ a{color:var(--slate)}
     var btn = $('drawBtn');
     if (D.country === 'GRAND') { grandLabel(); return; }
     if (!day || !D.data) { btn.textContent = 'Draw'; $('drawWhat').textContent = ''; return; }
-    var first = ((D.data.plan || []).filter(function (p) { return p.country === D.country; })
-      .reduce(function (m, p) { return !m || p.first_day < m ? p.first_day : m; }, ''));
+    var sc = schedOf(D.country);
     var done = {};
     (D.data.days || []).forEach(function (x) { if (x.country === D.country) done[x.day] = 1; });
-    for (var dd = first > D.data.today ? first : D.data.today; dd < day; dd = addDays(dd, 1)) {
-      if (!done[dd]) { btn.textContent = 'Draw ' + dayLabel(dd) + ' first'; btn.disabled = true; $('drawWhat').textContent = 'Days go in order: pick ' + dayLabel(dd) + ' above.'; return; }
+    for (var dd = sc.first > D.data.today ? sc.first : D.data.today; dd < day; dd = addDays(dd, 1)) {
+      if (isDrawDay(sc, dd) && !done[dd]) { btn.textContent = 'Draw ' + dayLabel(dd) + ' first'; btn.disabled = true; $('drawWhat').textContent = 'Draws go in order: pick ' + dayLabel(dd) + ' above.'; return; }
     }
     var n = needFor(D.country, day);
     btn.textContent = n.total ? 'Draw ' + dayLabel(day) + ': ' + fmt(n.total) + (n.total === 1 ? ' winner' : ' winners') : dayLabel(day) + ' has all its winners';
     btn.disabled = D.busy || !n.total;
-    $('drawWhat').textContent = n.total ? 'One click draws ' + dayLabel(day) + ' only: ' + n.by.join(', ') + '. Nobody sees them until you approve, and then only from 9 am that day.' : '';
+    $('drawWhat').textContent = n.total ? 'One click draws ' + dayLabel(day) + ' only: ' + n.by.join(', ') + '. Nobody sees them until you approve, and then only from 9 am that Friday.' : '';
   }
   // The grand prizes: one click draws all of them, once the daily draws are done
   function grandLabel() {
@@ -1441,10 +1478,19 @@ a{color:var(--slate)}
       return;
     }
     var country = D.country;
+    // the grand prizes were cancelled: no tab when there's nothing to draw
+    var grandOn = (d.grand || []).some(function (g) { return g.how_many > 0; }) || winnersOf('GRAND').length > 0;
+    var gTab = document.querySelector('.ctab[data-country="GRAND"]');
+    if (gTab) gTab.hidden = !grandOn;
+    if (country === 'GRAND' && !grandOn) {
+      D.country = country = 'MY';
+      document.querySelectorAll('.ctab').forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-country') === 'MY' ? 'true' : 'false'); });
+    }
     var grand = country === 'GRAND';
     if (!HELP_DAILY) { HELP_DAILY = $('drawHelp').innerHTML; PLAN_DAILY = $('planNote').innerHTML; }
     $('codesBox').hidden = grand;
     $('helpBox').hidden = grand;
+    $('codesWarn').hidden = true;
     $('drawDay').hidden = grand;
     if (grand) {
       $('drawHelp').innerHTML = 'One click draws <b>all the grand prizes</b>, by lucky draw among everyone with an approved wish who hasn\'t won yet. It opens after the last daily draw. Check every BMS with <b>Copy list</b> or <b>Download list</b>, tick <b>BMS checked</b>, then approve: winners show on the tree from then. There are no codes: contact each winner about their prize.';
@@ -1466,7 +1512,7 @@ a{color:var(--slate)}
     // The plan
     $('planRows').innerHTML = plan.map(function (p) {
       var pct = p.total ? Math.min(100, Math.round(p.approved / p.total * 100)) : 0;
-      return '<li><div><b>' + esc(POOL[p.pool]) + '</b> · ' + esc(p.prize) + ' · ' + fmt(p.per_day) + ' a day, ' + esc(dayLabel(p.first_day)) + ' to ' + esc(dayLabel(p.last_day)) + '</div>' +
+      return '<li><div><b>' + esc(POOL[p.pool]) + '</b> · ' + esc(p.prize) + ' · ' + fmt(p.per_day) + ' ' + esc(everyText(p)) + ', ' + esc(dayLabel(p.first_day)) + ' to ' + esc(dayLabel(p.last_day)) + '</div>' +
         '<div class="meter" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
         (p.pool === 'random' && p.skip_top ? '<div class="small">Leaves out the ' + fmt(p.skip_top) + ' most-liked wishes still in the race</div>' : '') +
         '<div class="small">' + fmt(p.approved) + ' approved of ' + fmt(p.total) + (p.drawn > p.approved ? ' · ' + fmt(p.drawn - p.approved) + ' waiting for approval' : '') + '</div></li>';
@@ -1484,7 +1530,7 @@ a{color:var(--slate)}
     });
     $('stockRows').innerHTML = prizes.map(function (pz) {
       var c = stock[pz] || { total: 0, free: 0, set_aside: 0, opened: 0, expired: 0 };
-      var perDay = 0;
+      var perDay = 0;   // winners per draw
       plan.forEach(function (p) { if (p.prize === pz) perDay += p.per_day; });
       var low = (waiting[pz] || 0) > 0 || c.free < perDay;
       return '<li class="' + (low ? 'low' : '') + '"><b>' + esc(pz) + ': ' + fmt(c.free) + ' ready</b>' +
@@ -1492,20 +1538,50 @@ a{color:var(--slate)}
         (c.expired ? ' · ' + fmt(c.expired) + ' expired' : '') + (c.soonest_expiry ? ' · first expiry ' + esc(dayLabel(c.soonest_expiry)) : '') + '</span>' +
         (waiting[pz] ? '<span class="small"><b>' + fmt(waiting[pz]) + ' approved ' + (waiting[pz] === 1 ? 'winner is' : 'winners are') + ' waiting for a code.</b> Add codes and they get one straight away.</span>' : '') + '</li>';
     }).join('');
+    // Is there enough Grab credit? Codes ready vs the winners drawn (picked or approved, no code yet), and the next
+    // Friday's share. Shown in the draw box, so the team sees it after every draw and approval.
+    var warn = [];
+    prizes.forEach(function (pz) {
+      var c = stock[pz] || { free: 0 };
+      var need = 0, perDraw = 0, left = 0;
+      winnersOf(country).forEach(function (w) {
+        if (w.prize === pz && (w.status === 'picked' || (w.status === 'approved' && !w.has_code))) need++;
+      });
+      plan.forEach(function (p) {
+        if (p.prize !== pz) return;
+        perDraw += p.per_day;
+        left += Math.max(0, p.total - p.drawn);
+      });
+      if (c.free < need) {
+        warn.push('<p class="bad"><b>Not enough Grab credit for ' + esc(pz) + '.</b> ' + fmt(need) + (need === 1 ? ' winner drawn needs' : ' winners drawn need') + ' a code and only ' + fmt(c.free) + ' ' + (c.free === 1 ? 'is' : 'are') + ' ready. Ask Amr to add at least ' + fmt(need - c.free) + ' more' + (left ? ' (' + fmt(left) + ' more for the draws still to come)' : '') + '.</p>');
+      } else if (left && c.free < need + Math.min(perDraw, left)) {
+        warn.push('<p class="low"><b>Grab credit for ' + esc(pz) + ' is running low.</b> ' + fmt(c.free) + ' ' + (c.free === 1 ? 'code is' : 'codes are') + ' ready; the winners drawn and the next draw need ' + fmt(need + Math.min(perDraw, left)) + '. Ask Amr to add more' + ' (' + fmt(need + left - c.free) + ' for all the draws still to come).</p>');
+      }
+    });
+    $('codesWarn').innerHTML = warn.join('');
+    $('codesWarn').hidden = !warn.length;
+
     var sel = $('acPrize');
     if (sel.getAttribute('data-country') !== country) {
       sel.innerHTML = prizes.map(function (pz) { return '<option value="' + esc(pz) + '">' + esc(pz) + '</option>'; }).join('');
       sel.setAttribute('data-country', country);
     }
 
-    // Days that can be drawn: today and up to a week ahead, from the first day of the plan
-    var first = plan.reduce(function (m, p) { return !m || p.first_day < m ? p.first_day : m; }, '');
+    // Draw days that can be drawn: from today up to a week ahead
+    var sc = schedOf(country);
     var drawn = {};
     (d.days || []).forEach(function (x) { if (x.country === country) drawn[x.day] = x; });
     var opts = [];
     for (var i = 0; i <= 7; i++) {
       var day = addDays(d.today, i);
-      if (first && day >= first) opts.push(day);
+      if (isDrawDay(sc, day)) opts.push(day);
+    }
+    // the next draw day, when none is open yet
+    var upcoming = '';
+    for (var k = 0; sc.first && k < 400 && !upcoming; k++) {
+      var dk = addDays(d.today > sc.first ? d.today : sc.first, k);
+      if (dk > sc.last) break;
+      if (isDrawDay(sc, dk)) upcoming = dk;
     }
     var dsel = $('drawDay');
     var keep = dsel.value;
@@ -1513,7 +1589,7 @@ a{color:var(--slate)}
     opts.forEach(function (day) { if (!next && !drawn[day]) next = day; });
     dsel.innerHTML = opts.length ? opts.map(function (day) {
       return '<option value="' + day + '">' + esc(dayLabel(day)) + (drawn[day] ? ' (drawn, fill what\'s missing)' : '') + '</option>';
-    }).join('') : '<option value="">The first draw is for ' + esc(dayLabel(first)) + '. It opens on ' + esc(dayLabel(addDays(first, -7))) + '.</option>';
+    }).join('') : '<option value="">' + (upcoming ? 'The next draw is ' + esc(dayLabel(upcoming)) + '. It opens on ' + esc(dayLabel(addDays(upcoming, -7))) + '.' : 'All the draws are done.') + '</option>';
     dsel.value = (keep && opts.indexOf(keep) !== -1 && dsel.getAttribute('data-country') === country) ? keep : (next || opts[0] || '');
     dsel.setAttribute('data-country', country);
     dsel.disabled = !opts.length;
@@ -1572,7 +1648,7 @@ a{color:var(--slate)}
     drawCall('admin_prize_draw', { p_country: D.country, p_day: day }).then(function (r) {
       r = r || {};
       if (r.result === 'earlier_day_first') { $('drawMsg').textContent = 'Draw ' + dayLabel(r.day) + ' first. Days go in order.'; }
-      else if (r.result === 'bad_day') { $('drawMsg').textContent = 'You can draw today and up to a week ahead, from the first day of the plan.'; }
+      else if (r.result === 'bad_day') { $('drawMsg').textContent = 'You can draw the Fridays in the plan, up to a week ahead.'; }
       else if (r.result === 'name_required') { $('drawMsg').textContent = 'Save your name at the top first.'; }
       else if (r.result === 'nothing_to_draw') { $('drawMsg').textContent = dayLabel(day) + ' already has all its winners.'; }
       else {
@@ -1616,7 +1692,7 @@ a{color:var(--slate)}
       if (r.result === 'name_required') { $('drawErr').textContent = 'Save your name at the top first.'; }
       else {
         var msg = 'Approved ' + fmt(r.approved) + '.';
-        if (r.without_code) msg += ' ' + fmt(r.without_code) + ' still need a code: add codes and they get one straight away.';
+        if (r.without_code) msg += ' Not enough Grab credit: ' + fmt(r.without_code) + (r.without_code === 1 ? ' winner is' : ' winners are') + ' waiting for a code. Ask Amr to add more Grab codes; they get one straight away.';
         if (r.unchecked) msg += ' ' + fmt(r.unchecked) + ' not approved: tick BMS checked first.';
         if (r.skipped) msg += ' ' + fmt(r.skipped) + (r.skipped === 1 ? ' wish isn\'t' : ' wishes aren\'t') + ' approved any more, so ' + (r.skipped === 1 ? 'it was' : 'they were') + ' skipped: redraw ' + (r.skipped === 1 ? 'it' : 'them') + '.';
         $('drawMsg').textContent = msg;
@@ -1755,6 +1831,29 @@ a{color:var(--slate)}
   $('codesForm').addEventListener('submit', addCodes);
   $('rmCodesBtn').addEventListener('click', removeCodes);
   $('drawCsv').addEventListener('click', function () { downloadDraw(); });
+  // Prizes not received: a sheet with the Grab codes (asks again first)
+  $('unclaimedBtn').addEventListener('click', function () { $('unclaimedAsk').hidden = false; $('unclaimedBtn').hidden = true; $('unclaimedMsg').textContent = ''; });
+  $('unclaimedNo').addEventListener('click', function () { $('unclaimedAsk').hidden = true; $('unclaimedBtn').hidden = false; });
+  $('unclaimedGo').addEventListener('click', function () {
+    $('unclaimedGo').disabled = true;
+    drawCall('admin_prize_unclaimed', {}).then(function (r) {
+      r = r || {};
+      renderDraw();
+      $('unclaimedAsk').hidden = true; $('unclaimedBtn').hidden = false; $('unclaimedGo').disabled = false;
+      if (r.result === 'name_required') { $('unclaimedMsg').textContent = 'Save your name at the top first.'; return; }
+      if (r.result === 'slow_down') { $('unclaimedMsg').textContent = 'That sheet was downloaded 5 times in the last hour. Try again later.'; return; }
+      var rows = r.rows || [];
+      if (!rows.length) { $('unclaimedMsg').textContent = 'Every approved winner has received their prize.'; return; }
+      var lines = [['Country', 'Friday', 'Prize', 'How', 'Name', 'BMS', 'Site', 'Grab code', 'Expires', 'Approved by'].map(csvCell).join(',')];
+      rows.forEach(function (w) {
+        lines.push([w.country, w.draw_day || (w.live_at ? new Date(w.live_at).toLocaleDateString('en-CA', { timeZone: KL }) : ''), w.prize, POOL[w.pool] || '',
+          w.kind === 'liker' ? 'Liker' : (w.first_name || ''), w.bms, w.site ? C.siteName(w.site) : '', w.code || 'No code yet (add codes)', w.expires_on || '', w.approved_by || ''].map(csvCell).join(','));
+      });
+      saveCsv(lines, 'wish-tree-prizes-not-received.csv');
+      var noCode = rows.filter(function (w) { return !w.code; }).length;
+      $('unclaimedMsg').textContent = 'Downloaded ' + fmt(rows.length) + (rows.length === 1 ? ' winner' : ' winners') + ' who haven\'t received their prize' + (noCode ? ' (' + fmt(noCode) + ' still without a code: ask Amr to add more Grab codes)' : '') + '.';
+    }).catch(function () { $('unclaimedGo').disabled = false; });
+  });
   $('dayList').addEventListener('input', function (e) {
     var id = e.target.getAttribute('data-dv-reason');
     if (id) D.redraw[id] = e.target.value;

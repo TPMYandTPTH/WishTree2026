@@ -140,8 +140,9 @@ window.WISH_CFG = {
     }
   ],
 
-  // The prize: the big gift on the right of the tree and the prize slide on the TVs. Winners are drawn every day on
-  // the Approvals page (Prize draw); the numbers per day are in the prize_plan table (schema.sql, section 9b).
+  // The prize: the big gift on the right of the tree and the prize slide on the TVs. Winners are drawn every Friday
+  // (4, 11, 18, 25 Dec) on the Approvals page (Prize draw); the numbers per draw are in the prize_plan table
+  // (schema.sql, section 9b). Budget: Malaysia RM 5,000, Thailand THB 5,000.
   // Leaders' messages and the BMS numbers in the prize_excluded table (Amr, Maszy, the Wish Tree team) can't win.
   // Set enabled: false to hide it.
   PRIZE: {
@@ -150,52 +151,50 @@ window.WISH_CFG = {
     amount: 'RM 50',
     reward: 'Grab voucher',
     tag: 'Grab vouchers',     // the label on the big gift
-    short: 'Daily Grab voucher draws from 1 December',
-    title: 'Daily Grab voucher draws',
+    short: 'Grab voucher draws every Friday from 4 December',
+    title: 'Grab voucher draws every Friday',
     // The Grab vouchers, shown big on the prize card (tree page) and the prize slide (TVs). Keep them in line with
     // the prize_plan table.
     vouchers: [
-      // days: first and last day of the daily draws; n and how: winners a day and how they win (Winners tab)
-      { country: 'Malaysia', code: 'MY', when: '1 to 18 December, every day', days: ['2026-12-01', '2026-12-18'], items: [
-        { amount: 'RM 50', who: '3 most-liked wishes', n: 3, how: 'Most liked wish' },
-        { amount: 'RM 20', who: '3 random wishes', n: 3, how: 'Lucky draw' },
-        { amount: 'RM 20', who: '1 random liker', n: 1, how: 'Lucky liker' }
+      // days: first and last draw day, every: days between draws (7 = weekly); n and how: winners per draw and how
+      // they win (Winners tab)
+      { country: 'Malaysia', code: 'MY', when: 'Every Friday, 4 to 25 December', days: ['2026-12-04', '2026-12-25'], every: 7, items: [
+        { amount: 'RM 50', who: '13 most-liked wishes', n: 13, how: 'Most liked wish' },
+        { amount: 'RM 20', who: '19 random wishes', n: 19, how: 'Lucky draw' },
+        { amount: 'RM 20', who: '6 random likers', n: 6, how: 'Lucky liker' }
       ] },
-      { country: 'Thailand', code: 'TH', when: '1 to 16 December, every day', days: ['2026-12-01', '2026-12-16'], items: [
-        { amount: 'THB 250', who: 'The most-liked Thai wish', n: 1, how: 'Most liked wish' },
-        { amount: 'THB 250', who: '1 random Thai wish', n: 1, how: 'Lucky draw' },
+      { country: 'Thailand', code: 'TH', when: 'Every Friday, 4 to 25 December', days: ['2026-12-04', '2026-12-25'], every: 7, items: [
+        { amount: 'THB 250', who: '2 most-liked Thai wishes', n: 2, how: 'Most liked wish' },
+        { amount: 'THB 250', who: '2 random Thai wishes', n: 2, how: 'Lucky draw' },
         { amount: 'THB 250', who: '1 random liker', n: 1, how: 'Lucky liker' }
       ] }
     ],
     // Used only if vouchers is empty
-    text: 'Every day from 1 December, wishes and likers win Grab vouchers.',
+    text: 'Every Friday from 4 December, wishes and likers win Grab vouchers.',
     // The grand prizes: listed after the vouchers, and each has its own gift in the middle under the tree (the Grab
     // vouchers have a gift with each country's flag). short: on the gift; line1/line2: on the card that rises out.
     // icon: watch, bag, hotel or voucher (simple drawings, no logos).
-    grand: [
-      { name: 'Marriott staycation for 2', short: 'Marriott', line1: 'Marriott', line2: 'Staycation for 2', count: 2, icon: 'hotel' },
-      { name: 'Apple Watch SE', short: 'Apple Watch', line1: 'Apple Watch SE', line2: 'Grand prize', count: 2, icon: 'watch' },
-      { name: 'CK backpack', short: 'CK backpack', line1: 'CK backpack', line2: 'Grand prize', count: 2, icon: 'bag' }
-    ],
+    // Cancelled on 30 Nov 2026 (it was: Marriott staycation for 2, Apple Watch SE and CK backpack, 2 of each).
+    // Example: { name: 'Apple Watch SE', short: 'Apple Watch', line1: 'Apple Watch SE', line2: 'Grand prize', count: 2, icon: 'watch' }
+    grand: [],
     grandWhen: 'Lucky draw at the end',
     // Winners tab: the countdown to the grand prize announcement (Malaysia time)
     grandAt: '2026-12-19T09:00:00+08:00',
     // Where a winner can get help (the Wish Tree team's WhatsApp link, for example). Shown on the "You won" card and
     // under the Winners tab once it's set; leave url empty to hide it. Must start with https://
     contact: { url: '', label: 'Contact the Wish Tree team' },
-    tvDeadline: 'New winners every day. One prize per person.',
-    deadline: 'New winners show here every day. If you win, open the Wish Tree on the phone you used for your wish or your likes to get your Grab code.',
+    tvDeadline: 'New winners every Friday. One prize per person.',
+    deadline: 'New winners show here every Friday. If you win, open the Wish Tree on the phone you used for your wish or your likes to get your Grab code.',
     // How to win, shown as a short list on the prize card (label, then the words)
     ruleList: [
-      ['Give likes', 'Every like you give is your way in: every day a lucky liker wins a Grab voucher.'],
-      ['Get likes', 'The most-liked wishes win every day. Share your wish so colleagues can like it.'],
-      ['Lucky draw every day', 'Every approved wish has a chance, however few likes it has. The 10 most-liked are left out of it: they can win Most liked.'],
-      ['Grand prizes', 'At the end, a lucky draw among every wish that hasn\'t won yet picks the Marriott staycations, Apple Watches and CK backpacks.'],
-      ['Fair play', 'One prize per person. Leaders and organizers can\'t win. Likes count until 11:59 pm on 18 December (Malaysia time).']
+      ['Give likes', 'Every like you give is your way in: every Friday, lucky likers win Grab vouchers.'],
+      ['Get likes', 'The most-liked wishes win every Friday. Share your wish so colleagues can like it.'],
+      ['Lucky draw every Friday', 'Every approved wish has a chance, however few likes it has. The 10 most-liked are left out of it: they can win Most liked.'],
+      ['Fair play', 'One prize per person. Leaders and organizers can\'t win. Likes count until 11:59 pm on 24 December (Malaysia time).']
     ],
     // Used only if ruleList is empty
-    rules: 'One prize per person. Leaders and organizers can\'t win. A winning wish leaves the like race. The Wish Tree team checks every winner before they show here. Likes count until 11:59 pm on 18 December (Malaysia time).'
-    // The database stops counting likes at app_settings.likes_close_at (18 Dec 2026, 23:59 Malaysia time).
+    rules: 'One prize per person. Leaders and organizers can\'t win. A winning wish leaves the like race. The Wish Tree team checks every winner before they show here. Likes count until 11:59 pm on 24 December (Malaysia time).'
+    // The database stops counting likes at app_settings.likes_close_at (24 Dec 2026, 23:59 Malaysia time).
   },
 
   // Christmas music: an MP3 in assets/music/ (royalty-free, or one TP may play in its offices).

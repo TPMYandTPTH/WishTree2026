@@ -37,7 +37,9 @@ create table if not exists public.app_settings (
   submissions_open boolean not null default true
 );
 -- Likes stop counting after this moment (end of 18 December, Malaysia time). Change it in Table Editor > app_settings.
-alter table public.app_settings add column if not exists likes_close_at timestamptz default '2026-12-18 23:59:59+08';
+alter table public.app_settings add column if not exists likes_close_at timestamptz default '2026-12-24 23:59:59+08';
+-- The draws moved to Fridays up to 25 Dec (30 Nov 2026): likes count until the night before the last one
+update public.app_settings set likes_close_at = '2026-12-24 23:59:59+08' where likes_close_at = '2026-12-18 23:59:59+08';
 -- Earlier versions had sign-in settings
 alter table public.app_settings drop column if exists allowed_domains;
 alter table public.app_settings drop column if exists max_wishes_per_person;
@@ -1176,16 +1178,27 @@ create table if not exists public.prize_plan (
   check (last_day >= first_day)
 );
 insert into public.prize_plan (country, pool, prize, per_day, first_day, last_day) values
-  ('MY', 'top',    'RM 50',   3, '2026-12-01', '2026-12-18'),
-  ('MY', 'random', 'RM 20',   3, '2026-12-01', '2026-12-18'),
-  ('MY', 'liker',  'RM 20',   1, '2026-12-01', '2026-12-18'),
-  ('TH', 'top',    'THB 250', 1, '2026-12-01', '2026-12-16'),
-  ('TH', 'random', 'THB 250', 1, '2026-12-01', '2026-12-16'),
-  ('TH', 'liker',  'THB 250', 1, '2026-12-01', '2026-12-16')
+  ('MY', 'top',    'RM 50',   13, '2026-12-04', '2026-12-25'),
+  ('MY', 'random', 'RM 20',   19, '2026-12-04', '2026-12-25'),
+  ('MY', 'liker',  'RM 20',    6, '2026-12-04', '2026-12-25'),
+  ('TH', 'top',    'THB 250',  2, '2026-12-04', '2026-12-25'),
+  ('TH', 'random', 'THB 250',  2, '2026-12-04', '2026-12-25'),
+  ('TH', 'liker',  'THB 250',  1, '2026-12-04', '2026-12-25')
 on conflict (country, pool) do nothing;
+-- The draws are weekly, every Friday: 4, 11, 18 and 25 December. per_day is the number of winners per draw; the draw
+-- days are first_day, then every every_days days, up to last_day. Budget: Malaysia RM 5,000 (60 x RM 50, 6 of them
+-- for the winners picked before the draw, and 100 x RM 20); Thailand THB 5,000 (20 x THB 250).
+alter table public.prize_plan add column if not exists every_days int not null default 1 check (every_days between 1 and 31);
 -- The lucky draw (pool 'random') leaves out the most-liked wishes still in the race: they got their likes partly by
 -- hanging on the tree, and they can win Most liked anyway. Malaysia: the top 10; Thailand (few wishes): the top 3.
 alter table public.prize_plan add column if not exists skip_top int not null default 0 check (skip_top between 0 and 50);
+-- Moved from daily (1 to 18 Dec) to every Friday (4 to 25 Dec) on 30 Nov 2026
+update public.prize_plan pp
+set first_day = '2026-12-04', last_day = '2026-12-25', every_days = 7,
+    per_day = case pp.country || ' ' || pp.pool
+                when 'MY top' then 13 when 'MY random' then 19 when 'MY liker' then 6
+                when 'TH top' then 2 when 'TH random' then 2 else 1 end
+where pp.every_days = 1;
 update public.prize_plan set skip_top = case when country = 'MY' then 10 else 3 end
 where pool = 'random' and skip_top = 0;
 
@@ -1222,10 +1235,12 @@ create table if not exists public.prize_grand (
   draw_from date not null default '2026-12-19'
 );
 insert into public.prize_grand (prize, how_many, sort) values
-  ('Marriott staycation for 2', 2, 1),
-  ('Apple Watch SE',            2, 2),
-  ('CK backpack',               2, 3)
+  ('Marriott staycation for 2', 0, 1),
+  ('Apple Watch SE',            0, 2),
+  ('CK backpack',               0, 3)
 on conflict (prize) do nothing;
+-- The grand prizes were cancelled on 30 Nov 2026: none to draw (the Approvals page hides the tab)
+update public.prize_grand set how_many = 0 where how_many <> 0;
 alter table public.prize_grand enable row level security;
 revoke all on public.prize_grand from anon, authenticated;
 -- The winners picked by hand before the daily draw: RM 50 (THB 250 in Thailand), live since they were picked
@@ -1291,6 +1306,14 @@ alter table public.prize_log enable row level security;
 -- No policies on purpose: only the functions below reach these tables
 revoke all on public.prize_plan, public.prize_draw_days, public.prize_codes, public.prize_log
   from anon, authenticated;
+
+-- 30 Nov 2026, draws moved to Fridays: the winners drawn for Tue 1 Dec (none approved) become part of Fri 4 Dec's
+-- draw, and the 6 picked before the draw are announced on Fri 4 Dec too
+update public.prize_draw_days d set day = '2026-12-04'
+where d.day = '2026-12-01' and not exists (select 1 from public.prize_draw_days x where x.country = d.country and x.day = '2026-12-04');
+update public.prize_winners set draw_day = '2026-12-04' where draw_day = '2026-12-01' and status = 'picked';
+update public.prize_winners set live_at = '2026-12-04 09:00:00+08'
+where pool = 'early' and status = 'picked' and live_at = '2026-12-01 09:00:00+08';
 
 -- The winners picked before the draw need an admin's approval on the Prize draw page, like every other winner
 update public.prize_winners
@@ -1494,9 +1517,9 @@ begin
 end
 $$;
 
--- Approvals: draw the winners for one day in one country (one click = one day's winners). Days go in order from
--- today, up to a week ahead, so the team has time to check every BMS before approving. Drawing a day again only fills
--- what's missing.
+-- Approvals: draw the winners of one draw day (a Friday) in one country: one click = one draw's winners. Draw days
+-- are first_day, then every every_days days, up to last_day; they go in order, up to a week ahead, so the team has
+-- time to check every BMS before approving. Drawing a day again only fills what's missing.
 -- Answers {result: 'ok', drawn: {top, random, liker}, short: {...}} or {result: 'name_required' | 'bad_day' |
 -- 'earlier_day_first' (with day) | 'nothing_to_draw'}.
 create or replace function public.admin_prize_draw(p_token text, p_country text, p_day date) returns json
@@ -1505,6 +1528,8 @@ declare
   v_who text := public.session_who(p_token);
   v_today date := (now() at time zone 'Asia/Kuala_Lumpur')::date;
   v_first date;
+  v_last date;
+  v_every int;
   v_missing date;
   pl record;
   v_cum int; v_total int; v_upto int; v_all int; v_need int; v_got int;
@@ -1515,14 +1540,17 @@ begin
   if public.session_role(p_token) is distinct from 'admin' then raise exception 'not_allowed'; end if;
   if v_who is null then return json_build_object('result', 'name_required'); end if;
   if p_country not in ('MY', 'TH') then raise exception 'bad_country'; end if;
-  select min(pp.first_day) into v_first from public.prize_plan pp where pp.country = p_country;
-  if p_day is null or v_first is null or p_day < v_today or p_day > v_today + 7 or p_day < v_first then
+  select min(pp.first_day), max(pp.last_day), min(pp.every_days) into v_first, v_last, v_every
+  from public.prize_plan pp where pp.country = p_country;
+  if p_day is null or v_first is null or p_day < v_today or p_day > v_today + 7 or p_day < v_first or p_day > v_last
+     or (p_day - v_first) % v_every <> 0 then
     return json_build_object('result', 'bad_day');
   end if;
   perform 1 from public.prize_plan pp where pp.country = p_country for update;
   select d::date into v_missing
   from generate_series(greatest(v_today, v_first), p_day - 1, interval '1 day') d
-  where not exists (select 1 from public.prize_draw_days x where x.country = p_country and x.day = d::date)
+  where (d::date - v_first) % v_every = 0
+    and not exists (select 1 from public.prize_draw_days x where x.country = p_country and x.day = d::date)
   order by d limit 1;
   if v_missing is not null then
     return json_build_object('result', 'earlier_day_first', 'day', v_missing);
@@ -1530,9 +1558,9 @@ begin
 
   for pl in select * from public.prize_plan pp where pp.country = p_country
             order by case pp.pool when 'top' then 1 when 'random' then 2 else 3 end loop
-    v_total := pl.per_day * (pl.last_day - pl.first_day + 1);
+    v_total := pl.per_day * ((pl.last_day - pl.first_day) / pl.every_days + 1);
     v_cum := case when p_day < pl.first_day then 0
-                  else pl.per_day * (least(p_day, pl.last_day) - pl.first_day + 1) end;
+                  else pl.per_day * ((least(p_day, pl.last_day) - pl.first_day) / pl.every_days + 1) end;
     select count(*) filter (where p.draw_day <= p_day), count(*) into v_upto, v_all
     from public.prize_winners p where p.country = p_country and p.pool = pl.pool and p.status <> 'redrawn';
     v_need := greatest(0, least(v_cum - v_upto, v_total - v_all));
@@ -1685,9 +1713,9 @@ begin
     'today', v_today,
     'now', now(),
     'plan', coalesce((select json_agg(x order by x.country, x.sort) from (
-      select pp.country, pp.pool, pp.prize, pp.per_day, pp.first_day, pp.last_day, pp.skip_top,
+      select pp.country, pp.pool, pp.prize, pp.per_day, pp.first_day, pp.last_day, pp.skip_top, pp.every_days,
              case pp.pool when 'top' then 1 when 'random' then 2 else 3 end as sort,
-             pp.per_day * (pp.last_day - pp.first_day + 1) as total,
+             pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1) as total,
              (select count(*) from public.prize_winners p where p.country = pp.country and p.pool = pp.pool and p.status <> 'redrawn')::int as drawn,
              (select count(*) from public.prize_winners p where p.country = pp.country and p.pool = pp.pool and p.status in ('approved', 'sent'))::int as approved
       from public.prize_plan pp) x), '[]'::json),
@@ -1828,6 +1856,35 @@ begin
   insert into public.prize_log (who, action, winner_id, code_id, conn) values (v_who, 'code_shown_to_admin', w.id, c.id, public.conn_code());
   return json_build_object('result', 'ok', 'code', c.code, 'prize', w.prize, 'expires_on', c.expires_on,
                            'bms', w.bms, 'is_link', c.code ~ '^https://');
+end
+$$;
+
+-- Approvals, at the end: every approved winner who hasn't opened their prize yet, with their Grab code (or none yet),
+-- so the team can send them. Admins only, at most 5 downloads an hour for everyone, logged (never the codes).
+-- Doesn't mark the codes as given: the winners can still open them on their phones.
+create or replace function public.admin_prize_unclaimed(p_token text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_who text := public.session_who(p_token);
+  v_rows json;
+  v_n int;
+begin
+  if public.session_role(p_token) is distinct from 'admin' then raise exception 'not_allowed'; end if;
+  if v_who is null then return json_build_object('result', 'name_required'); end if;
+  if not public.rate_hit('unclaimed_sheet', 'all', 5, interval '1 hour') then return json_build_object('result', 'slow_down'); end if;
+  select coalesce(json_agg(x order by x.country, x.draw_day nulls first, x.prize, x.id), '[]'::json), count(*)
+  into v_rows, v_n
+  from (
+    select p.id, p.country, p.draw_day, p.live_at, p.prize, p.pool, p.kind, p.bms,
+           w.first_name, w.site, p.approved_by, c.code, c.expires_on
+    from public.prize_winners p
+    left join public.wishes w on w.id = p.wish_id
+    left join public.prize_codes c on c.winner_id = p.id
+    where p.status = 'approved' and p.pool <> 'grand'
+      and (c.id is null or c.given_at is null)
+  ) x;
+  insert into public.prize_log (who, action, detail, conn) values (v_who, 'unclaimed_sheet', v_n || ' rows', public.conn_code());
+  return json_build_object('result', 'ok', 'rows', v_rows);
 end
 $$;
 
@@ -2020,6 +2077,7 @@ grant execute on function public.admin_prize_draw_grand(text) to anon, authentic
 grant execute on function public.admin_prize_draw(text, text, date) to anon, authenticated;
 grant execute on function public.admin_prize_approve(text, bigint[]) to anon, authenticated;
 grant execute on function public.admin_prize_check(text, bigint[], boolean) to anon, authenticated;
+grant execute on function public.admin_prize_unclaimed(text) to anon, authenticated;
 grant execute on function public.admin_prize_redraw(text, bigint, text) to anon, authenticated;
 grant execute on function public.admin_prize_state(text) to anon, authenticated;
 grant execute on function public.admin_prize_pool(text) to anon, authenticated;

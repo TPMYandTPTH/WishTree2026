@@ -537,10 +537,10 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
 }
 @media (prefers-reduced-motion:reduce){.dot{animation:none}.wish-card{transition:none}.spin-out #treeMount,.spin-in #treeMount{animation:none}}
 </style>
-<script src="vendor/supabase.js?v=2026112815"></script>
-<script src="vendor/qrcode.min.js?v=2026112815"></script>
-<script src="config.js?v=2026112815"></script>
-<script src="wishtree.js?v=2026112815"></script>
+<script src="vendor/supabase.js?v=2026113016"></script>
+<script src="vendor/qrcode.min.js?v=2026113016"></script>
+<script src="config.js?v=2026113016"></script>
+<script src="wishtree.js?v=2026113016"></script>
 </head>
 <body>
 <a class="skip" href="#tree">Skip to the tree</a>
@@ -732,7 +732,7 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
   <dialog id="bmsDialog" class="bms-dialog" aria-labelledby="bmsTitle">
     <form id="bmsForm" class="bms-form" method="dialog" novalidate>
       <h2 id="bmsTitle">Like with your BMS</h2>
-      <p>Each person can like a message once. Your BMS keeps the likes fair for the daily Grab voucher draws. It's never shown on the tree, and this device remembers it so you only type it once.</p>
+      <p>Each person can like a message once. Your BMS keeps the likes fair for the Friday Grab voucher draws. It's never shown on the tree, and this device remembers it so you only type it once.</p>
       <label for="bmsInput">Your BMS number</label>
       <input id="bmsInput" class="bms-input" type="text" inputmode="numeric" autocomplete="off" maxlength="20" aria-describedby="bmsErr">
       <p id="bmsErr" class="bms-err" role="alert"></p>
@@ -1065,6 +1065,7 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
   function klDay(iso) { try { return new Date(iso).toLocaleDateString('en-CA', { timeZone: KL_TZ }); } catch (e) { return ''; } }
   function dayName(ymd) { return new Date(ymd + 'T12:00:00+08:00').toLocaleDateString('en-GB', { timeZone: KL_TZ, weekday: 'short', day: 'numeric', month: 'short' }); }
   function nextDay(ymd) { var d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }
+  function dayGap(a, b) { return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5); }
   // same rule as the database: Singha, and Thai wishes from home, are Thailand
   function wishCountry(w) { return w.site === 'singha' || (w.site === 'wfh' && w.lang === 'th') ? 'TH' : 'MY'; }
   function allWinners() {
@@ -1127,12 +1128,15 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
     var days = Object.keys(byDay).sort().reverse();
     var items = Array.isArray(V.items) ? V.items : [];
     var first = V.days && V.days[0], last = V.days && V.days[1];
-    // the next day to announce: today until its winners are out, then tomorrow (within the days of the draw)
+    // the next draw to announce: the next draw day (every V.every days from the first, so Fridays), until its
+    // winners are out, then the one after
     var next = null;
     if (first && last) {
+      var every = V.every || 1;
       var d = klDay(new Date().toISOString());
       if (d < first) d = first;
-      if (byDay[d]) d = nextDay(d);
+      for (var g = 0; g < 400 && d <= last && dayGap(first, d) % every !== 0; g++) d = nextDay(d);
+      if (byDay[d]) for (var k = 0; k < every; k++) d = nextDay(d);
       if (d <= last) next = d;
     }
     var amounts = [];
@@ -1199,10 +1203,10 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
     var nWon = winners.length + (state.site === 'all' ? C.likerWinners().length : 0);
     var nAll = state.wishes.filter(function (w) { return w.won; }).length + C.likerWinners().length;
     el('allSub').textContent = state.sort === 'winners'
-      ? (nAll ? fmt(nAll) + (nAll === 1 ? ' winner' : ' winners') + ' so far · all sites · tap your name to get your prize' : 'The first winners are announced on 1 December')
+      ? (nAll ? fmt(nAll) + (nAll === 1 ? ' winner' : ' winners') + ' so far · all sites · tap your name to get your prize' : 'The first winners are announced on Friday 4 December')
       : fmt(total) + (total === 1 ? ' wish' : ' wishes') + ' · ' + where + ' · ' + langSummary() +
         (all.length > cap() ? ' · ' + cap() + ' hang on the tree at a time, taking turns' : '');
-    // The Winners tab is always there; "Soon" until the first winners are announced (1 December)
+    // The Winners tab is always there; "Soon" until the first winners are announced (Friday 4 December)
     var anyWon = state.wishes.some(function (w) { return w.won; }) || C.likerWinners().length > 0;
     el('winnersSoon').hidden = anyWon;
     Array.prototype.forEach.call(document.querySelectorAll('.sort button'), function (b) {
@@ -1300,7 +1304,7 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
         '<div class="li-foot"><span class="li-mark" style="--bg-mark:' + pal.bg + '" aria-hidden="true">' + C.tpMarkHtml(w.tag_color !== 'red') + '</span>' +
         '<div class="li-who" lang="en"><b>' + C.esc(C.displayName(w)) + '</b><span>' + C.esc(C.displayWhere(w)) + '</span></div>' +
         likeBtnHtml('wish', w) + '</div></article>';
-    }).join('') + likerHtml : '<div class="all-empty">' + (state.q ? 'No wishes match your search.' : state.sort === 'winners' ? (state.wishes.some(function (w) { return w.won; }) || C.likerWinners().length ? 'No winners from here yet.' : 'Winners show here from 1 December, once the Wish Tree team approves them.') : 'No wishes here yet in the languages you picked.') + '</div>');
+    }).join('') + likerHtml : '<div class="all-empty">' + (state.q ? 'No wishes match your search.' : state.sort === 'winners' ? (state.wishes.some(function (w) { return w.won; }) || C.likerWinners().length ? 'No winners from here yet.' : 'Winners show here from Friday 4 December, once the Wish Tree team approves them.') : 'No wishes here yet in the languages you picked.') + '</div>');
     el('moreBtn').hidden = !!sampleHtml || list.length <= shown.length;
     // Winners tab: where to go if the prize isn't on your phone (once the team's link is in config.js)
     var cUrl = C.prizeContactUrl ? C.prizeContactUrl() : '';
@@ -1386,7 +1390,7 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
       card.removeAttribute('data-ceo');
       wrap.removeAttribute('data-ceo');
       card.setAttribute('lang', 'en');
-      el('cardKicker').textContent = 'WISHES AND LIKERS WIN EVERY DAY';
+      el('cardKicker').textContent = 'WISHES AND LIKERS WIN EVERY FRIDAY';
       el('cardLang').textContent = C.demo ? 'Sample' : '';
       el('cardText').textContent = PRIZE.title || '';
       el('cardFoot').hidden = true;
