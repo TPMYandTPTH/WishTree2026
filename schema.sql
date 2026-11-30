@@ -2016,6 +2016,31 @@ language sql stable security definer set search_path = '' as $$
   order by coalesce(p.live_at, p.created_at) desc
 $$;
 
+-- How many Grab vouchers are still to win, per country and amount (the prize card and the TVs show "58 left"): the
+-- plan's total plus the winners picked before the draw, minus the winners already announced.
+create or replace function public.get_prize_left()
+returns table (country text, prize text, total int, won int, left_n int)
+language sql stable security definer set search_path = '' as $$
+  with plan as (
+    select pp.country, pp.prize, sum(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1))::int as n
+    from public.prize_plan pp group by pp.country, pp.prize
+  ), extra as (
+    select p.country, p.prize, count(*)::int as n from public.prize_winners p
+    where p.pool in ('early', 'manual') and p.status <> 'redrawn' group by p.country, p.prize
+  ), won as (
+    select p.country, p.prize, count(*)::int as n from public.prize_winners p
+    where p.status in ('approved', 'sent') and p.pool <> 'grand' and coalesce(p.live_at, p.created_at) <= now()
+    group by p.country, p.prize
+  ), k as (
+    select coalesce(a.country, b.country) as country, coalesce(a.prize, b.prize) as prize,
+           coalesce(a.n, 0) + coalesce(b.n, 0) as total
+    from plan a full join extra b on a.country = b.country and a.prize = b.prize
+  )
+  select k.country, k.prize, k.total, coalesce(w.n, 0), greatest(0, k.total - coalesce(w.n, 0))
+  from k left join won w on w.country = k.country and w.prize = k.prize
+  order by 1, 2
+$$;
+
 -- Approvals: winners now come from the daily draw only (a winner picked by hand could be anyone's friend).
 -- Undo still works for the early winners until their code is shown.
 create or replace function public.admin_set_winner(p_token text, p_wish_id uuid, p_on boolean,
@@ -2090,6 +2115,7 @@ grant execute on function public.get_approved_wishes() to anon, authenticated;
 grant execute on function public.get_paused_wishes() to anon, authenticated;
 grant execute on function public.get_winners() to anon, authenticated;
 grant execute on function public.get_prize_winners() to anon, authenticated;
+grant execute on function public.get_prize_left() to anon, authenticated;
 grant execute on function public.admin_set_winner(text, uuid, boolean, text, text) to anon, authenticated;
 grant execute on function public.admin_delete(text, text, uuid) to anon, authenticated;
 

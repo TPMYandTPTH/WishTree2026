@@ -1109,16 +1109,43 @@
     var d = PRIZE_ICONS[name] || PRIZE_ICONS.voucher;
     return '<svg width="' + (size || 24) + '" height="' + (size || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
   }
-  // The Grab vouchers in big type, per country (PRIZE.vouchers in config.js), then the grand prizes (PRIZE.grand).
-  // Styles come from the page (.pz-v-*, .pz-g-*).
+  // How many vouchers are still to win, per country and amount (get_prize_left), refreshed every 10 minutes.
+  // { 'MY|RM 50': 58, ... } once loaded.
+  var PRIZE_LEFT = null, prizeLeftTimer = null;
+  function leftHtml(k) {
+    if (!PRIZE_LEFT || PRIZE_LEFT[k] == null) return 'Grab voucher';
+    var n = PRIZE_LEFT[k];
+    return n ? '<b>' + n + '</b> ' + (n === 1 ? 'voucher' : 'vouchers') + ' left' : 'All won';
+  }
+  function loadPrizeLeft() {
+    if (DEMO) return Promise.resolve(null);
+    return getClient().rpc('get_prize_left').then(function (res) {
+      if (res.error) throw res.error;
+      var m = {};
+      (res.data || []).forEach(function (r) { m[r.country + '|' + r.prize] = r.left_n; });
+      PRIZE_LEFT = m;
+      // update any voucher list already on the page
+      Array.prototype.forEach.call(document.querySelectorAll('.pz-left[data-k]'), function (e) { e.innerHTML = leftHtml(e.getAttribute('data-k')); });
+      return m;
+    }).catch(function (err) { console.error(err); return null; });
+  }
+  // The Grab vouchers in big type, per country (PRIZE.vouchers in config.js): each amount once, with how many are
+  // still to win. Then the grand prizes (PRIZE.grand). Styles come from the page (.pz-v-*, .pz-g-*).
   function voucherHtml() {
     var groups = Array.isArray(PRIZE.vouchers) ? PRIZE.vouchers : [];
     var grand = Array.isArray(PRIZE.grand) ? PRIZE.grand : [];
+    if (groups.length && !prizeLeftTimer && !DEMO) {
+      loadPrizeLeft();
+      prizeLeftTimer = setInterval(loadPrizeLeft, 10 * 60 * 1000);
+    }
     var h = groups.map(function (g) {
+      var amounts = [];
+      (g.items || []).forEach(function (it) { if (it.amount && amounts.indexOf(it.amount) === -1) amounts.push(it.amount); });
       return '<div class="pz-v-group"><div class="pz-v-head"><b>' + esc(g.country || '') + '</b><span>' + esc(g.when || '') + '</span></div>' +
-        '<div class="pz-v-row">' + (g.items || []).map(function (it) {
-          return '<div class="pz-v"><span class="pz-v-amt">' + esc(it.amount || '').replace(/ /g, '&nbsp;') + '</span>' +
-            '<span class="pz-v-grab">Grab voucher</span><span class="pz-v-who">' + esc(it.who || '') + '</span></div>';
+        '<div class="pz-v-row">' + amounts.map(function (a) {
+          var k = (g.code || '') + '|' + a;
+          return '<div class="pz-v"><span class="pz-v-amt">' + esc(a).replace(/ /g, '&nbsp;') + '</span>' +
+            '<span class="pz-v-grab">Grab voucher</span><span class="pz-v-who pz-left" data-k="' + esc(k) + '">' + leftHtml(k) + '</span></div>';
         }).join('') + '</div></div>';
     }).join('');
     if (grand.length) {
