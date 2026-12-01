@@ -159,8 +159,9 @@ window.WISH_CFG = {
       // days: first and last draw day, every: days between draws (7 = weekly); n and how: winners per draw and how
       // they win (Winners tab)
       { country: 'Malaysia', code: 'MY', when: 'Every Friday, 4 to 25 December', days: ['2026-12-04', '2026-12-25'], every: 7, items: [
-        { amount: 'RM 50', who: '14 most-liked wishes', n: 14, how: 'Most liked wish' },
-        { amount: 'RM 20', who: '14 random wishes', n: 14, how: 'Lucky draw' },
+        // first / last: how many on the first and the last Friday (Fri 4 Dec: 20 most liked; 60 x RM 50 and 75 x RM 20 in all)
+        { amount: 'RM 50', who: '14 most-liked wishes', n: 14, first: 20, last: 12, how: 'Most liked wish' },
+        { amount: 'RM 20', who: '14 random wishes', n: 14, last: 13, how: 'Lucky draw' },
         { amount: 'RM 20', who: '5 random likers', n: 5, how: 'Lucky liker' }
       ] },
       { country: 'Thailand', code: 'TH', when: 'Every Friday, 4 to 25 December', days: ['2026-12-04', '2026-12-25'], every: 7, items: [

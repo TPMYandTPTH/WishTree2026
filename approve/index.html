@@ -288,9 +288,9 @@ a{color:var(--slate)}
   .likes{width:100%}
 }
 </style>
-<script src="../vendor/supabase.js?v=2026120120"></script>
-<script src="../config.js?v=2026120120"></script>
-<script src="../wishtree.js?v=2026120120"></script>
+<script src="../vendor/supabase.js?v=2026120121"></script>
+<script src="../config.js?v=2026120121"></script>
+<script src="../wishtree.js?v=2026120121"></script>
 </head>
 <body>
 <div id="demoBar" class="demo-bar" role="status" hidden><span class="pv">PREVIEW</span>Sample messages only; your decisions stay on this device. Any password opens it here. Once the Wish Tree opens, only the Approvals password does.</div>
@@ -488,7 +488,7 @@ a{color:var(--slate)}
           <div class="box">
             <h2>The plan</h2>
             <ul id="planRows" class="plan"></ul>
-            <p class="small" id="planNote">A draw with too few people carries its prizes to the next Friday. No one wins twice: anyone drawn once (also when redrawn) is out of later draws. <b>Most liked</b> is the top of the Most liked list when you press Draw (at least 1 like; same likes, the one approved first).</p>
+            <p class="small" id="planNote">A draw with too few people carries its prizes to the next Friday. No one wins twice: anyone drawn once (also when redrawn) is out of later draws. <b>Most liked</b> is the top of the Most liked list when you press Draw (at least 1 like; wishes with the same likes are drawn between at random).</p>
           </div>
 
           <div class="box codes-box" id="codesBox">
@@ -1272,8 +1272,10 @@ a{color:var(--slate)}
     var by = [], total = 0;
     var ws = winnersOf(country);
     planOf(country).forEach(function (pl) {
-      var tot = pl.total != null ? pl.total : pl.per_day * drawsTo(pl, pl.last_day);
-      var cum = Math.min(tot, pl.per_day * drawsTo(pl, day));
+      // first_extra: extra winners on the first draw only
+      var extra = pl.first_extra || 0;
+      var tot = pl.total != null ? pl.total : pl.per_day * drawsTo(pl, pl.last_day) + extra;
+      var cum = drawsTo(pl, day) ? Math.min(tot, pl.per_day * drawsTo(pl, day) + extra) : 0;
       var upto = 0, all = 0;
       ws.forEach(function (w) {
         if (w.pool !== pl.pool || w.status === 'redrawn') return;
@@ -1512,7 +1514,10 @@ a{color:var(--slate)}
     // The plan
     $('planRows').innerHTML = plan.map(function (p) {
       var pct = p.total ? Math.min(100, Math.round(p.approved / p.total * 100)) : 0;
-      return '<li><div><b>' + esc(POOL[p.pool]) + '</b> · ' + esc(p.prize) + ' · ' + fmt(p.per_day) + ' ' + esc(everyText(p)) + ', ' + esc(dayLabel(p.first_day)) + ' to ' + esc(dayLabel(p.last_day)) + ' (' + fmt(p.total) + ' in all)</div>' +
+      var when = p.first_extra
+        ? fmt(p.per_day + p.first_extra) + ' on ' + dayLabel(p.first_day) + ', then ' + fmt(p.per_day) + ' ' + everyText(p) + ' to ' + dayLabel(p.last_day)
+        : fmt(p.per_day) + ' ' + everyText(p) + ', ' + dayLabel(p.first_day) + ' to ' + dayLabel(p.last_day);
+      return '<li><div><b>' + esc(POOL[p.pool]) + '</b> · ' + esc(p.prize) + ' · ' + esc(when) + ' (' + fmt(p.total) + ' in all)</div>' +
         '<div class="meter" aria-hidden="true"><i style="width:' + pct + '%"></i></div>' +
         (p.pool === 'random' && p.skip_top ? '<div class="small">Leaves out the ' + fmt(p.skip_top) + ' most-liked wishes still in the race</div>' : '') +
         '<div class="small">' + fmt(p.approved) + ' approved of ' + fmt(p.total) + (p.drawn > p.approved ? ' · ' + fmt(p.drawn - p.approved) + ' waiting for approval' : '') + '</div></li>';
@@ -1531,7 +1536,7 @@ a{color:var(--slate)}
     $('stockRows').innerHTML = prizes.map(function (pz) {
       var c = stock[pz] || { total: 0, free: 0, set_aside: 0, opened: 0, expired: 0 };
       var perDay = 0;   // winners per draw
-      plan.forEach(function (p) { if (p.prize === pz) perDay += p.per_day; });
+      plan.forEach(function (p) { if (p.prize === pz) perDay += p.per_day + (p.drawn ? 0 : p.first_extra || 0); });
       var low = (waiting[pz] || 0) > 0 || c.free < perDay;
       return '<li class="' + (low ? 'low' : '') + '"><b>' + esc(pz) + ': ' + fmt(c.free) + ' ready</b>' +
         '<span class="small">' + fmt(c.set_aside) + ' set aside for winners · ' + fmt(c.opened) + ' opened' +
@@ -1549,7 +1554,7 @@ a{color:var(--slate)}
       });
       plan.forEach(function (p) {
         if (p.prize !== pz) return;
-        perDraw += p.per_day;
+        perDraw += p.per_day + (p.drawn ? 0 : p.first_extra || 0);
         left += Math.max(0, p.total - p.drawn);
       });
       if (c.free < need) {

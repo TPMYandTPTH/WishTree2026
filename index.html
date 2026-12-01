@@ -543,10 +543,10 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
 }
 @media (prefers-reduced-motion:reduce){.dot{animation:none}.wish-card{transition:none}.spin-out #treeMount,.spin-in #treeMount{animation:none}}
 </style>
-<script src="vendor/supabase.js?v=2026120120"></script>
-<script src="vendor/qrcode.min.js?v=2026120120"></script>
-<script src="config.js?v=2026120120"></script>
-<script src="wishtree.js?v=2026120120"></script>
+<script src="vendor/supabase.js?v=2026120121"></script>
+<script src="vendor/qrcode.min.js?v=2026120121"></script>
+<script src="config.js?v=2026120121"></script>
+<script src="wishtree.js?v=2026120121"></script>
 </head>
 <body>
 <a class="skip" href="#tree">Skip to the tree</a>
@@ -1155,7 +1155,8 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
       h += '<div class="wv-day next"><div class="wv-dh"><b>' + C.esc(dayName(next)) + '</b>' +
         '<span class="wv-cd" data-cd="' + next + 'T09:00:00+08:00"></span></div>' +
         items.map(function (it) {
-          var n = it.n || 1;
+          // it.first / it.last: a different number on the first or the last draw (config.js)
+          var n = (next === first && it.first) || (next === last && it.last) || it.n || 1;
           return rowHtml(it.amount, (n > 1 ? n + ' × ' : '') + 'TP colleague', it.how || it.who || '', true);
         }).join('') + '</div>';
     }

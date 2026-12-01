@@ -1187,9 +1187,9 @@ insert into public.prize_plan (country, pool, prize, per_day, first_day, last_da
 on conflict (country, pool) do nothing;
 -- The draws are weekly, every Friday: 4, 11, 18 and 25 December. per_day is the number of winners per draw; the draw
 -- days are first_day, then every every_days days, up to last_day; total_max caps a plan line's total (the last draw
--- gets what's left). Budget: Malaysia RM 4,500 = 60 x RM 50 (6 for the winners picked before the draw, then 14 a
--- Friday, 12 on the last) and 75 x RM 20 (lucky draw 14 a Friday, 13 on the last; likers 5 a Friday); Thailand
--- THB 5,000 = 20 x THB 250 (2 most liked, 2 lucky draw, 1 liker a Friday).
+-- gets what's left); first_extra adds winners to the first draw only. Budget: Malaysia RM 4,500 = 60 x RM 50 (most
+-- liked: 20 on Fri 4 Dec, then 14 a Friday, 12 on the last) and 75 x RM 20 (lucky draw 14 a Friday, 13 on the last;
+-- likers 5 a Friday); Thailand THB 5,000 = 20 x THB 250 (2 most liked, 2 lucky draw, 1 liker a Friday).
 alter table public.prize_plan add column if not exists every_days int not null default 1 check (every_days between 1 and 31);
 -- The lucky draw (pool 'random') leaves out the most-liked wishes still in the race: they got their likes partly by
 -- hanging on the tree, and they can win Most liked anyway. Malaysia: the top 10; Thailand (few wishes): the top 3.
@@ -1209,6 +1209,11 @@ set per_day = case pp.pool when 'top' then 14 when 'random' then 14 else 5 end,
 where pp.country = 'MY' and pp.total_max is null;
 update public.prize_plan set skip_top = case when country = 'MY' then 10 else 3 end
 where pool = 'random' and skip_top = 0;
+-- 1 Dec 2026 (evening): the 6 most-liked wishes picked by hand before the draws (likes paused) join the first draw like
+-- everyone else instead, so Fri 4 Dec has 6 more Most liked places: 20, then 14 a Friday (12 on the last) = 60.
+alter table public.prize_plan add column if not exists first_extra int not null default 0 check (first_extra between 0 and 50);
+update public.prize_plan set first_extra = 6, total_max = 60
+where country = 'MY' and pool = 'top' and first_extra = 0 and total_max = 54;
 
 -- Winners get a country, a pool (early = picked by hand before the daily draw), the day they go live, and for
 -- likers the phones (device codes) their likes came from when they were drawn
@@ -1416,9 +1421,10 @@ begin
   if v_prize is null then return 0; end if;
   v_reason := case p_pool when 'top' then 'Most liked' when 'random' then 'Lucky draw' else 'Lucky liker' end;
   if p_pool = 'top' then
-    -- The top of the Most liked list: most likes first; same likes, the one approved first. At least 1 like.
+    -- The top of the Most liked list: most likes first; wishes with the same likes are drawn between at random
+    -- (when there are more of them than places left). At least 1 like.
     for r in select q.id, q.bms, q.like_count from public.prize_wish_pool(p_country) q
-             where q.like_count >= 1 order by q.like_count desc, q.approved_at asc limit p_n loop
+             where q.like_count >= 1 order by q.like_count desc, gen_random_uuid() limit p_n loop
       insert into public.prize_winners (kind, wish_id, bms, prize, reason, status, created_by, country, pool, draw_day, likes_at_draw, replaces)
       values ('wish', r.id, r.bms, v_prize, v_reason, 'picked', p_who, p_country, p_pool, p_day, r.like_count, p_replaces);
       n := n + 1;
@@ -1566,10 +1572,10 @@ begin
 
   for pl in select * from public.prize_plan pp where pp.country = p_country
             order by case pp.pool when 'top' then 1 when 'random' then 2 else 3 end loop
-    v_total := pl.per_day * ((pl.last_day - pl.first_day) / pl.every_days + 1);
+    v_total := pl.per_day * ((pl.last_day - pl.first_day) / pl.every_days + 1) + pl.first_extra;
     if pl.total_max is not null then v_total := least(v_total, pl.total_max); end if;
     v_cum := case when p_day < pl.first_day then 0
-                  else least(v_total, pl.per_day * ((least(p_day, pl.last_day) - pl.first_day) / pl.every_days + 1)) end;
+                  else least(v_total, pl.per_day * ((least(p_day, pl.last_day) - pl.first_day) / pl.every_days + 1) + pl.first_extra) end;
     select count(*) filter (where p.draw_day <= p_day), count(*) into v_upto, v_all
     from public.prize_winners p where p.country = p_country and p.pool = pl.pool and p.status <> 'redrawn';
     v_need := greatest(0, least(v_cum - v_upto, v_total - v_all));
@@ -1723,8 +1729,9 @@ begin
     'now', now(),
     'plan', coalesce((select json_agg(x order by x.country, x.sort) from (
       select pp.country, pp.pool, pp.prize, pp.per_day, pp.first_day, pp.last_day, pp.skip_top, pp.every_days, pp.total_max,
+             pp.first_extra,
              case pp.pool when 'top' then 1 when 'random' then 2 else 3 end as sort,
-             least(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1), coalesce(pp.total_max, 2147483647)) as total,
+             least(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1) + pp.first_extra, coalesce(pp.total_max, 2147483647)) as total,
              (select count(*) from public.prize_winners p where p.country = pp.country and p.pool = pp.pool and p.status <> 'redrawn')::int as drawn,
              (select count(*) from public.prize_winners p where p.country = pp.country and p.pool = pp.pool and p.status in ('approved', 'sent'))::int as approved
       from public.prize_plan pp) x), '[]'::json),
@@ -2032,7 +2039,7 @@ returns table (country text, prize text, total int, won int, left_n int)
 language sql stable security definer set search_path = '' as $$
   with plan as (
     select pp.country, pp.prize,
-           sum(least(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1), coalesce(pp.total_max, 2147483647)))::int as n
+           sum(least(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1) + pp.first_extra, coalesce(pp.total_max, 2147483647)))::int as n
     from public.prize_plan pp group by pp.country, pp.prize
   ), extra as (
     select p.country, p.prize, count(*)::int as n from public.prize_winners p
