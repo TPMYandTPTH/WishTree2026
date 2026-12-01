@@ -1103,7 +1103,8 @@
     watch: 'M9 2h6v4H9z M9 18h6v4H9z M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z M12 9v3l2 1.5 M18 10.5h1.5v3H18',
     bag: 'M7 9a5 5 0 0 1 10 0v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z M10 4.5V3h4v1.5 M9 14h6v4H9z M7 11.5h10',
     hotel: 'M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8 M2 16h20 M5 10V7.5A1.5 1.5 0 0 1 6.5 6h3A1.5 1.5 0 0 1 11 7.5V10 M13 10V7.5A1.5 1.5 0 0 1 14.5 6h3A1.5 1.5 0 0 1 19 7.5V10',
-    voucher: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z M15 5v2 M15 11v2 M15 17v2'
+    voucher: 'M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 0 0-4z M15 5v2 M15 11v2 M15 17v2',
+    trophy: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M7 6H4.5a2 2 0 0 0 0 4H7 M17 6h2.5a2 2 0 0 1 0 4H17'
   };
   function iconSvgPath(name, size) {
     var d = PRIZE_ICONS[name] || PRIZE_ICONS.voucher;
@@ -1172,11 +1173,30 @@
       out.push({ id: g.id || g.icon || 'grand' + i, icon: g.icon || 'voucher', label: g.short || g.name || '',
         card: { icon: g.icon || 'voucher', line1: g.line1 || g.short || g.name || '', line2: g.line2 || 'Grand prize' } });
     });
+    // The winners' gift in the middle: tapping it opens the Winners list. "Soon" until 9 am on the first draw day.
+    if (out.length) {
+      var at = firstDrawAt();
+      var soon = !!(at && Date.now() < at.getTime());
+      var when = at ? at.toLocaleDateString('en-GB', { timeZone: 'Asia/Kuala_Lumpur', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '') : '';
+      out.push({ id: 'winners', winners: true, soon: soon, when: when, icon: 'trophy', label: soon ? 'Winners · Soon' : 'See who won',
+        card: { icon: 'trophy', line1: 'Winners', line2: soon ? 'Soon · ' + when : 'See who won' } });
+    }
     return out;
+  }
+  // 9 am Malaysia time on the first draw day (PRIZE.vouchers[].days), or null
+  function firstDrawAt() {
+    var first = '';
+    (Array.isArray(PRIZE.vouchers) ? PRIZE.vouchers : []).forEach(function (g) {
+      var d = g.days && g.days[0];
+      if (d && (!first || d < first)) first = d;
+    });
+    if (!first) return null;
+    var t = Date.parse(first + 'T09:00:00+08:00');
+    return isNaN(t) ? null : new Date(t);
   }
   // A prize gift at random (the TVs open a different one each time; the prize link on the tree page too)
   function randomPrizeGift() {
-    var list = prizeGifts();
+    var list = prizeGifts().filter(function (g) { return !g.winners; });
     return list.length ? list[Math.floor(Math.random() * list.length)].id : 'prize';
   }
   // Every prize there is: the grand prizes and each Grab amount
@@ -1697,6 +1717,9 @@
     '.wt-gift-ic{position:absolute;left:50%;top:50%;width:52%;padding:7%;box-sizing:border-box;transform:translate(-50%,-42%);border-radius:18%;background:#FFFDF8;border:1px solid var(--rib);color:#6C151E;line-height:0;box-shadow:0 1px 2px rgba(0,0,0,.25)}',
     '.wt-gift-ic svg{width:100%;height:auto}',
     '.wt-gift-mid .wt-gift-label{display:none}',
+    /* the winners' gift in the middle, a bit bigger, with its label showing */
+    '.wt-gift-win{width:9.5%;top:88.5%;left:45.25%}',
+    '.wt-gift-win .wt-gift-label{display:block;bottom:-30%;font-size:1.25cqw;white-space:nowrap}',
     '.wt-gift-flag .wt-gift-label{bottom:-14%;font-size:1.4cqw}',
     '.wt-ginger{top:86.6%;width:6.6%;aspect-ratio:52/64;animation:none}',
     '.wt-ginger-red{left:25.5%}',
@@ -1777,8 +1800,8 @@
         }).join('') +
         // the prize gifts: a Grab gift with each country's flag, and the grand prizes in the middle
         (o.prize ? prizeGifts().map(function (pg, i) {
-          var cls = pg.flag ? 'wt-gift-flag wt-flag-' + esc(pg.flag.toLowerCase()) : 'wt-gift-mid wt-mid-' + i;
-          return '<button type="button" class="wt-gift wt-gift-prize ' + cls + '" data-kind="prize" data-id="' + esc(pg.id) + '" aria-label="' + esc('Prize: ' + (pg.flag ? pg.label + ', ' + pg.card.line2 : pg.card.line1)) + '">' +
+          var cls = pg.flag ? 'wt-gift-flag wt-flag-' + esc(pg.flag.toLowerCase()) : pg.winners ? 'wt-gift-mid wt-mid-3 wt-gift-win' : 'wt-gift-mid wt-mid-' + i;
+          return '<button type="button" class="wt-gift wt-gift-prize ' + cls + '" data-kind="prize" data-id="' + esc(pg.id) + '" aria-label="' + esc(pg.winners ? 'See the winners' + (pg.card.line2 ? ': ' + pg.card.line2 : '') : 'Prize: ' + (pg.flag ? pg.label + ', ' + pg.card.line2 : pg.card.line1)) + '">' +
             '<span class="wt-gift-bow"></span><span class="wt-gift-lid"></span><span class="wt-gift-box">' + (pg.flag ? (FLAG_SVG[pg.flag] || '') : '<span class="wt-gift-ic">' + iconSvgPath(pg.icon, 24) + '</span>') + '</span>' +
             '<span class="wt-gift-label">' + esc(pg.label) + '</span></button>';
         }).join('') : '') +

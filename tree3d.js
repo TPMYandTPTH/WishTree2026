@@ -219,6 +219,48 @@ function drawIconLabel(icon, text) {
   return cv;
 }
 
+// The label on the front of the winners' gift: a trophy, "Winners", and a brass "Soon" tag until the first draw
+function drawWinnersLabel(soon, when) {
+  const W = 320, H = 200;
+  const cv = makeCanvas(W, H);
+  const x = cv.getContext('2d');
+  x.fillStyle = '#F4EEE3';
+  x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#B18854';
+  x.lineWidth = 8;
+  x.strokeRect(6, 6, W - 12, H - 12);
+  const d = (C.PRIZE_ICONS || {}).trophy;
+  if (d && typeof Path2D === 'function') {
+    x.save();
+    x.translate(22, 22);
+    x.scale(3.2, 3.2);
+    x.strokeStyle = '#6C151E';
+    x.lineWidth = 1.8;
+    x.lineCap = 'round';
+    x.lineJoin = 'round';
+    x.stroke(new Path2D(d));
+    x.restore();
+  }
+  x.fillStyle = '#6C151E';
+  x.font = '700 50px "TP Sans","Noto Sans",system-ui,sans-serif';
+  x.textAlign = 'left';
+  x.textBaseline = 'middle';
+  x.fillText('Winners', 112, 62, W - 126);
+  // the tag underneath: "SOON · FRI 4 DEC", then "SEE WHO WON"
+  const tag = soon ? ('Soon' + (when ? ' · ' + when : '')).toUpperCase() : 'SEE WHO WON';
+  x.font = '700 30px "TP Sans","Noto Sans",system-ui,sans-serif';
+  const tw = Math.min(W - 44, x.measureText(tag).width + 40);
+  const tx = (W - tw) / 2, ty = 116, th = 56;
+  x.fillStyle = soon ? '#B18854' : '#6C151E';
+  x.beginPath();
+  if (x.roundRect) x.roundRect(tx, ty, tw, th, 28); else x.rect(tx, ty, tw, th);
+  x.fill();
+  x.fillStyle = soon ? '#241C14' : '#F4EEE3';
+  x.textAlign = 'center';
+  x.fillText(tag, W / 2, ty + th / 2 + 2, tw - 24);
+  return cv;
+}
+
 // The label on the front of the prize gift
 function drawPrizeLabel(text) {
   const W = 320, H = 128;
@@ -718,14 +760,22 @@ export function createTree3D(container, opts = {}) {
     cream: { x: 2.55, z: 0.1, rot: 0.6, W: 0.44, H: 0.38, D: 0.44, color: 0xf4eee3, ribbon: 0x6c151e, words: ['A message', 'for you'] }
   };
   let flagN = 0, midN = 0;
+  // the winners' gift takes the centre spot, a little bigger; the grand prizes (if any) the spots either side
+  const midOrder = prizeList.some((pg) => pg.winners) ? [1, 0, 2] : [0, 1, 2];
   prizeList.forEach((pg) => {
+    if (pg.winners) {
+      GIFT_SLOTS[pg.id] = Object.assign({}, MID_SPOTS[1], { z: 2.2, W: 0.88, H: 0.78, D: 0.74, color: 0x6c151e, ribbon: 0xc99a55, prize: true, icon: pg.icon,
+        winners: true, soon: pg.soon, when: pg.when, label: pg.label, card: pg.card, words: ['', ''] });
+      midN = Math.max(midN, 1);
+      return;
+    }
     if (pg.flag && flagN < FLAG_SPOTS.length) {
       const sp = FLAG_SPOTS[flagN++];
       GIFT_SLOTS[pg.id] = Object.assign({}, sp, { W: 1.02, H: 0.84, D: 0.9, color: 0x6c151e, ribbon: 0xc99a55, prize: true, flag: pg.flag,
         label: pg.label, card: pg.card, words: ['', ''] });
     } else if (!pg.flag && midN < MID_SPOTS.length) {
-      const sp = MID_SPOTS[midN];
-      const col = MID_COLORS[midN++];
+      const sp = MID_SPOTS[midOrder[midN]];
+      const col = MID_COLORS[midOrder[midN++]];
       GIFT_SLOTS[pg.id] = Object.assign({}, sp, { W: 0.62, H: 0.52, D: 0.56, color: col[0], ribbon: col[1], prize: true, icon: pg.icon,
         label: pg.label, card: pg.card, words: ['', ''] });
     }
@@ -762,9 +812,9 @@ export function createTree3D(container, opts = {}) {
     }
     if (c.prize) {
       // on the front: the flag (Grab gifts) or a drawing and the prize's name (grand prizes), readable from afar
-      const lw = W * (c.flag ? 0.72 : 0.8);
-      const label = new THREE.Mesh(new THREE.PlaneGeometry(lw, lw * (c.flag ? 0.75 : 0.4)),
-        new THREE.MeshStandardMaterial({ map: toTex(c.flag ? drawFlagLabel(c.flag, c.label) : drawIconLabel(c.icon, c.label)), roughness: 0.6 }));
+      const lw = W * (c.flag ? 0.72 : c.winners ? 0.84 : 0.8);
+      const label = new THREE.Mesh(new THREE.PlaneGeometry(lw, lw * (c.flag ? 0.75 : c.winners ? 0.625 : 0.4)),
+        new THREE.MeshStandardMaterial({ map: toTex(c.flag ? drawFlagLabel(c.flag, c.label) : c.winners ? drawWinnersLabel(c.soon, c.when) : drawIconLabel(c.icon, c.label)), roughness: 0.6 }));
       label.position.set(0, (H - LID) * 0.5, D / 2 + 0.012);
       label.userData = tag;
       g.add(label);

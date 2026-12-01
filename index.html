@@ -538,10 +538,10 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
 }
 @media (prefers-reduced-motion:reduce){.dot{animation:none}.wish-card{transition:none}.spin-out #treeMount,.spin-in #treeMount{animation:none}}
 </style>
-<script src="vendor/supabase.js?v=2026120118"></script>
-<script src="vendor/qrcode.min.js?v=2026120118"></script>
-<script src="config.js?v=2026120118"></script>
-<script src="wishtree.js?v=2026120118"></script>
+<script src="vendor/supabase.js?v=2026120119"></script>
+<script src="vendor/qrcode.min.js?v=2026120119"></script>
+<script src="config.js?v=2026120119"></script>
+<script src="wishtree.js?v=2026120119"></script>
 </head>
 <body>
 <a class="skip" href="#tree">Skip to the tree</a>
@@ -1317,7 +1317,18 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
   }
 
   // how = { hover: true } when the mouse rested on it (then the tree doesn't turn)
-  function onTreeSelect(kind, id, how) { select({ kind: kind, id: id }, true, how); }
+  function onTreeSelect(kind, id, how) {
+    if (kind === 'prize' && id === 'winners') { if (!(how && how.hover)) openWinners(); return; }
+    select({ kind: kind, id: id }, true, how);
+  }
+  // The winners' gift under the tree: the Winners list (with its countdown until the first winners)
+  function openWinners() {
+    if (state.sort !== 'winners') el('winnersBtn').click();
+    // straight to the winners (the leaders' messages sit above them)
+    var list = el('allList');
+    if (list) window.scrollTo({ top: Math.max(0, list.getBoundingClientRect().top + window.pageYOffset - 16), behavior: 'smooth' });
+    C.track('winners_gift', {});
+  }
 
   function renderTree() {
     state.onTree = computeTreeSet();

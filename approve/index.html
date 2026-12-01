@@ -288,9 +288,9 @@ a{color:var(--slate)}
   .likes{width:100%}
 }
 </style>
-<script src="../vendor/supabase.js?v=2026120118"></script>
-<script src="../config.js?v=2026120118"></script>
-<script src="../wishtree.js?v=2026120118"></script>
+<script src="../vendor/supabase.js?v=2026120119"></script>
+<script src="../config.js?v=2026120119"></script>
+<script src="../wishtree.js?v=2026120119"></script>
 </head>
 <body>
 <div id="demoBar" class="demo-bar" role="status" hidden><span class="pv">PREVIEW</span>Sample messages only; your decisions stay on this device. Any password opens it here. Once the Wish Tree opens, only the Approvals password does.</div>
@@ -459,7 +459,7 @@ a{color:var(--slate)}
         <div class="tabs" role="tablist" aria-label="Country">
           <button type="button" class="tab ctab" role="tab" data-country="MY" aria-selected="true">Malaysia <span class="badge" id="cMY">0</span></button>
           <button type="button" class="tab ctab" role="tab" data-country="TH" aria-selected="false">Thailand <span class="badge" id="cTH">0</span></button>
-          <button type="button" class="tab ctab" role="tab" data-country="GRAND" aria-selected="false">Grand prizes <span class="badge" id="cGR">0</span></button>
+          <span id="cGR" hidden>0</span>
         </div>
       </div>
       <div class="dv">
