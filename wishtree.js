@@ -859,9 +859,9 @@
       won: 'You won a {prize} Grab voucher!', sub: 'Congratulations from the Wish Tree team.', open: 'Get my code', mine: 'My Grab voucher',
       later: 'Later', show: 'Show my code', copy: 'Copy', copied: 'Copied', openGrab: 'Open in Grab', expires: 'Use it by {date}.',
       keep: 'Keep it to yourself: anyone with this code can use it.', noCode: 'Your code is on its way. Check back here later today.',
-      notYours: 'This prize opens only on the phone that won it. If you changed phones or cleared your browser, contact the Wish Tree team with your BMS.',
+      notYours: 'This prize opens only on the phone that won it. If you changed phones or cleared your browser, don\'t worry: the Wish Tree team will contact you.',
       slow: 'Too many tries. Wait a few minutes, then try again.', err: 'Could not load your code. Check your connection and try again.',
-      close: 'Close', help: 'Trouble with your code? Contact the Wish Tree team with your BMS.',
+      close: 'Close', help: 'Trouble with your code? The Wish Tree team will contact you.',
       top: 'Most liked wish', random: 'Lucky draw wish', liker: 'Lucky liker', early: 'Most liked wish', manual: 'Winner',
       grand: 'Grand prize draw', wonGrand: 'You won the {prize}!', details: 'See details',
       grandNext: 'The Wish Tree team will contact you about your prize. Keep your BMS handy.', contact: 'Contact the Wish Tree team',
@@ -869,15 +869,15 @@
       onThisPhone: 'Your prize is on this phone!', openMine: 'Open my prize',
       sameWish: 'Your prize opens only on the same phone and browser you used to write your wish, with the same BMS ID. Open the Wish Tree there and it will be waiting for you.',
       sameLike: 'Your prize opens only on the same phone and browser you used to give your likes, with the same BMS ID. Open the Wish Tree there and it will be waiting for you.',
-      otherPhone: 'Changed phone or cleared your browser? Contact the Wish Tree team with your BMS ID.'
+      otherPhone: 'Changed phone or cleared your browser? Don\'t worry: the Wish Tree team will contact you.'
     },
     ms: {
       won: 'Anda memenangi baucar Grab {prize}!', sub: 'Tahniah daripada pasukan Wish Tree.', open: 'Dapatkan kod saya', mine: 'Baucar Grab saya',
       later: 'Nanti', show: 'Tunjukkan kod saya', copy: 'Salin', copied: 'Disalin', openGrab: 'Buka dalam Grab', expires: 'Gunakan sebelum {date}.',
       keep: 'Simpan untuk diri sendiri: sesiapa yang ada kod ini boleh menggunakannya.', noCode: 'Kod anda sedang disediakan. Semak semula di sini nanti hari ini.',
-      notYours: 'Hadiah ini hanya boleh dibuka pada telefon yang memenanginya. Jika anda menukar telefon atau mengosongkan pelayar, hubungi pasukan Wish Tree dengan BMS anda.',
+      notYours: 'Hadiah ini hanya boleh dibuka pada telefon yang memenanginya. Jika anda menukar telefon atau mengosongkan pelayar, jangan risau: pasukan Wish Tree akan menghubungi anda.',
       slow: 'Terlalu banyak cubaan. Tunggu beberapa minit, kemudian cuba lagi.', err: 'Kod anda tidak dapat dimuatkan. Semak sambungan anda dan cuba lagi.',
-      close: 'Tutup', help: 'Masalah dengan kod anda? Hubungi pasukan Wish Tree dengan BMS anda.',
+      close: 'Tutup', help: 'Masalah dengan kod anda? Pasukan Wish Tree akan menghubungi anda.',
       top: 'Hajat paling disukai', random: 'Hajat cabutan bertuah', liker: 'Penyuka bertuah', early: 'Hajat paling disukai', manual: 'Pemenang',
       grand: 'Cabutan hadiah utama', wonGrand: 'Anda memenangi {prize}!', details: 'Lihat butiran',
       grandNext: 'Pasukan Wish Tree akan menghubungi anda tentang hadiah anda. Sediakan BMS anda.', contact: 'Hubungi pasukan Wish Tree',
@@ -885,15 +885,15 @@
       onThisPhone: 'Hadiah anda ada di telefon ini!', openMine: 'Buka hadiah saya',
       sameWish: 'Hadiah anda hanya boleh dibuka pada telefon dan pelayar yang sama yang anda gunakan untuk menulis hajat, dengan ID BMS yang sama. Buka Wish Tree di sana dan hadiah anda sedang menanti.',
       sameLike: 'Hadiah anda hanya boleh dibuka pada telefon dan pelayar yang sama yang anda gunakan untuk menekan suka, dengan ID BMS yang sama. Buka Wish Tree di sana dan hadiah anda sedang menanti.',
-      otherPhone: 'Tukar telefon atau kosongkan pelayar? Hubungi pasukan Wish Tree dengan ID BMS anda.'
+      otherPhone: 'Tukar telefon atau kosongkan pelayar? Jangan risau: pasukan Wish Tree akan menghubungi anda.'
     },
     th: {
       won: 'คุณได้รับบัตรกำนัล Grab มูลค่า {prize}!', sub: 'ขอแสดงความยินดีจากทีม Wish Tree', open: 'รับรหัสของฉัน', mine: 'บัตรกำนัล Grab ของฉัน',
       later: 'ไว้ทีหลัง', show: 'แสดงรหัสของฉัน', copy: 'คัดลอก', copied: 'คัดลอกแล้ว', openGrab: 'เปิดใน Grab', expires: 'ใช้ได้ถึง {date}',
       keep: 'โปรดเก็บไว้เป็นความลับ ใครก็ตามที่มีรหัสนี้สามารถใช้ได้', noCode: 'รหัสของคุณกำลังจะมา กลับมาตรวจสอบที่นี่อีกครั้งในวันนี้',
-      notYours: 'รางวัลนี้เปิดได้เฉพาะบนโทรศัพท์ที่ได้รับรางวัลเท่านั้น หากคุณเปลี่ยนโทรศัพท์หรือล้างข้อมูลเบราว์เซอร์ โปรดติดต่อทีม Wish Tree พร้อมหมายเลข BMS ของคุณ',
+      notYours: 'รางวัลนี้เปิดได้เฉพาะบนโทรศัพท์ที่ได้รับรางวัลเท่านั้น หากคุณเปลี่ยนโทรศัพท์หรือล้างข้อมูลเบราว์เซอร์ ไม่ต้องกังวล ทีม Wish Tree จะติดต่อคุณ',
       slow: 'ลองหลายครั้งเกินไป โปรดรอสักครู่แล้วลองอีกครั้ง', err: 'ไม่สามารถโหลดรหัสของคุณได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
-      close: 'ปิด', help: 'มีปัญหากับรหัส? โปรดติดต่อทีม Wish Tree พร้อมหมายเลข BMS ของคุณ',
+      close: 'ปิด', help: 'มีปัญหากับรหัส? ทีม Wish Tree จะติดต่อคุณ',
       top: 'คำอวยพรที่ได้รับถูกใจมากที่สุด', random: 'คำอวยพรผู้โชคดี', liker: 'ผู้กดถูกใจผู้โชคดี', early: 'คำอวยพรที่ได้รับถูกใจมากที่สุด', manual: 'ผู้ได้รับรางวัล',
       grand: 'จับรางวัลใหญ่', wonGrand: 'คุณได้รับ {prize}!', details: 'ดูรายละเอียด',
       grandNext: 'ทีม Wish Tree จะติดต่อคุณเกี่ยวกับรางวัล โปรดเตรียมหมายเลข BMS ของคุณไว้', contact: 'ติดต่อทีม Wish Tree',
@@ -901,7 +901,7 @@
       onThisPhone: 'รางวัลของคุณอยู่ในโทรศัพท์เครื่องนี้!', openMine: 'เปิดรางวัลของฉัน',
       sameWish: 'รางวัลจะเปิดได้เฉพาะในโทรศัพท์และเบราว์เซอร์เดียวกับที่คุณใช้เขียนคำอวยพร พร้อมหมายเลข BMS เดียวกัน เปิด Wish Tree บนเครื่องนั้น แล้วรางวัลจะรอคุณอยู่',
       sameLike: 'รางวัลจะเปิดได้เฉพาะในโทรศัพท์และเบราว์เซอร์เดียวกับที่คุณใช้กดถูกใจ พร้อมหมายเลข BMS เดียวกัน เปิด Wish Tree บนเครื่องนั้น แล้วรางวัลจะรอคุณอยู่',
-      otherPhone: 'เปลี่ยนโทรศัพท์หรือล้างข้อมูลเบราว์เซอร์? โปรดติดต่อทีม Wish Tree พร้อมหมายเลข BMS ของคุณ'
+      otherPhone: 'เปลี่ยนโทรศัพท์หรือล้างข้อมูลเบราว์เซอร์? ไม่ต้องกังวล ทีม Wish Tree จะติดต่อคุณ'
     }
   };
   var WON_CSS = '.wtp-bar{position:fixed;left:50%;bottom:16px;z-index:9000;transform:translateX(-50%);width:min(560px,calc(100% - 24px));display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 16px;border-radius:16px;background:#343F37;color:#F4EEE3;border:2px solid #B18854;box-shadow:0 14px 40px rgba(0,0,0,.35);font-family:inherit}' +

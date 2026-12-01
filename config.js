@@ -142,7 +142,7 @@ window.WISH_CFG = {
 
   // The prize: the big gift on the right of the tree and the prize slide on the TVs. Winners are drawn every Friday
   // (4, 11, 18, 25 Dec) on the Approvals page (Prize draw); the numbers per draw are in the prize_plan table
-  // (schema.sql, section 9b). Budget: Malaysia RM 5,000, Thailand THB 5,000.
+  // (schema.sql, section 9b). Budget: Malaysia RM 4,500 (60 x RM 50, 75 x RM 20), Thailand THB 5,000 (20 x THB 250).
   // Leaders' messages and the BMS numbers in the prize_excluded table (Amr, Maszy, the Wish Tree team) can't win.
   // Set enabled: false to hide it.
   PRIZE: {
@@ -159,9 +159,9 @@ window.WISH_CFG = {
       // days: first and last draw day, every: days between draws (7 = weekly); n and how: winners per draw and how
       // they win (Winners tab)
       { country: 'Malaysia', code: 'MY', when: 'Every Friday, 4 to 25 December', days: ['2026-12-04', '2026-12-25'], every: 7, items: [
-        { amount: 'RM 50', who: '13 most-liked wishes', n: 13, how: 'Most liked wish' },
-        { amount: 'RM 20', who: '19 random wishes', n: 19, how: 'Lucky draw' },
-        { amount: 'RM 20', who: '6 random likers', n: 6, how: 'Lucky liker' }
+        { amount: 'RM 50', who: '14 most-liked wishes', n: 14, how: 'Most liked wish' },
+        { amount: 'RM 20', who: '14 random wishes', n: 14, how: 'Lucky draw' },
+        { amount: 'RM 20', who: '5 random likers', n: 5, how: 'Lucky liker' }
       ] },
       { country: 'Thailand', code: 'TH', when: 'Every Friday, 4 to 25 December', days: ['2026-12-04', '2026-12-25'], every: 7, items: [
         { amount: 'THB 250', who: '2 most-liked Thai wishes', n: 2, how: 'Most liked wish' },
@@ -180,8 +180,8 @@ window.WISH_CFG = {
     grandWhen: 'Lucky draw at the end',
     // Winners tab: the countdown to the grand prize announcement (Malaysia time)
     grandAt: '2026-12-19T09:00:00+08:00',
-    // Where a winner can get help (the Wish Tree team's WhatsApp link, for example). Shown on the "You won" card and
-    // under the Winners tab once it's set; leave url empty to hide it. Must start with https://
+    // Where a winner can get help (a WhatsApp link, for example). Shown on the "You won" card and under the Winners tab
+    // once it's set; empty = no link: winners are told the Wish Tree team will contact them. Must start with https://
     contact: { url: '', label: 'Contact the Wish Tree team' },
     tvDeadline: 'New winners every Friday. One prize per person.',
     deadline: 'New winners show here every Friday. If you win, open the Wish Tree on the phone you used for your wish or your likes to get your Grab code.',

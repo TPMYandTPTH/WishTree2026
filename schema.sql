@@ -1178,16 +1178,18 @@ create table if not exists public.prize_plan (
   check (last_day >= first_day)
 );
 insert into public.prize_plan (country, pool, prize, per_day, first_day, last_day) values
-  ('MY', 'top',    'RM 50',   13, '2026-12-04', '2026-12-25'),
-  ('MY', 'random', 'RM 20',   19, '2026-12-04', '2026-12-25'),
-  ('MY', 'liker',  'RM 20',    6, '2026-12-04', '2026-12-25'),
+  ('MY', 'top',    'RM 50',   14, '2026-12-04', '2026-12-25'),
+  ('MY', 'random', 'RM 20',   14, '2026-12-04', '2026-12-25'),
+  ('MY', 'liker',  'RM 20',    5, '2026-12-04', '2026-12-25'),
   ('TH', 'top',    'THB 250',  2, '2026-12-04', '2026-12-25'),
   ('TH', 'random', 'THB 250',  2, '2026-12-04', '2026-12-25'),
   ('TH', 'liker',  'THB 250',  1, '2026-12-04', '2026-12-25')
 on conflict (country, pool) do nothing;
 -- The draws are weekly, every Friday: 4, 11, 18 and 25 December. per_day is the number of winners per draw; the draw
--- days are first_day, then every every_days days, up to last_day. Budget: Malaysia RM 5,000 (60 x RM 50, 6 of them
--- for the winners picked before the draw, and 100 x RM 20); Thailand THB 5,000 (20 x THB 250).
+-- days are first_day, then every every_days days, up to last_day; total_max caps a plan line's total (the last draw
+-- gets what's left). Budget: Malaysia RM 4,500 = 60 x RM 50 (6 for the winners picked before the draw, then 14 a
+-- Friday, 12 on the last) and 75 x RM 20 (lucky draw 14 a Friday, 13 on the last; likers 5 a Friday); Thailand
+-- THB 5,000 = 20 x THB 250 (2 most liked, 2 lucky draw, 1 liker a Friday).
 alter table public.prize_plan add column if not exists every_days int not null default 1 check (every_days between 1 and 31);
 -- The lucky draw (pool 'random') leaves out the most-liked wishes still in the race: they got their likes partly by
 -- hanging on the tree, and they can win Most liked anyway. Malaysia: the top 10; Thailand (few wishes): the top 3.
@@ -1199,6 +1201,12 @@ set first_day = '2026-12-04', last_day = '2026-12-25', every_days = 7,
                 when 'MY top' then 13 when 'MY random' then 19 when 'MY liker' then 6
                 when 'TH top' then 2 when 'TH random' then 2 else 1 end
 where pp.every_days = 1;
+alter table public.prize_plan add column if not exists total_max int check (total_max >= 0);
+-- 1 Dec 2026: Malaysia stays RM 4,500 (60 x RM 50, 75 x RM 20)
+update public.prize_plan pp
+set per_day = case pp.pool when 'top' then 14 when 'random' then 14 else 5 end,
+    total_max = case pp.pool when 'top' then 54 when 'random' then 55 else 20 end
+where pp.country = 'MY' and pp.total_max is null;
 update public.prize_plan set skip_top = case when country = 'MY' then 10 else 3 end
 where pool = 'random' and skip_top = 0;
 
@@ -1559,8 +1567,9 @@ begin
   for pl in select * from public.prize_plan pp where pp.country = p_country
             order by case pp.pool when 'top' then 1 when 'random' then 2 else 3 end loop
     v_total := pl.per_day * ((pl.last_day - pl.first_day) / pl.every_days + 1);
+    if pl.total_max is not null then v_total := least(v_total, pl.total_max); end if;
     v_cum := case when p_day < pl.first_day then 0
-                  else pl.per_day * ((least(p_day, pl.last_day) - pl.first_day) / pl.every_days + 1) end;
+                  else least(v_total, pl.per_day * ((least(p_day, pl.last_day) - pl.first_day) / pl.every_days + 1)) end;
     select count(*) filter (where p.draw_day <= p_day), count(*) into v_upto, v_all
     from public.prize_winners p where p.country = p_country and p.pool = pl.pool and p.status <> 'redrawn';
     v_need := greatest(0, least(v_cum - v_upto, v_total - v_all));
@@ -1713,9 +1722,9 @@ begin
     'today', v_today,
     'now', now(),
     'plan', coalesce((select json_agg(x order by x.country, x.sort) from (
-      select pp.country, pp.pool, pp.prize, pp.per_day, pp.first_day, pp.last_day, pp.skip_top, pp.every_days,
+      select pp.country, pp.pool, pp.prize, pp.per_day, pp.first_day, pp.last_day, pp.skip_top, pp.every_days, pp.total_max,
              case pp.pool when 'top' then 1 when 'random' then 2 else 3 end as sort,
-             pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1) as total,
+             least(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1), coalesce(pp.total_max, 2147483647)) as total,
              (select count(*) from public.prize_winners p where p.country = pp.country and p.pool = pp.pool and p.status <> 'redrawn')::int as drawn,
              (select count(*) from public.prize_winners p where p.country = pp.country and p.pool = pp.pool and p.status in ('approved', 'sent'))::int as approved
       from public.prize_plan pp) x), '[]'::json),
@@ -2022,7 +2031,8 @@ create or replace function public.get_prize_left()
 returns table (country text, prize text, total int, won int, left_n int)
 language sql stable security definer set search_path = '' as $$
   with plan as (
-    select pp.country, pp.prize, sum(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1))::int as n
+    select pp.country, pp.prize,
+           sum(least(pp.per_day * ((pp.last_day - pp.first_day) / pp.every_days + 1), coalesce(pp.total_max, 2147483647)))::int as n
     from public.prize_plan pp group by pp.country, pp.prize
   ), extra as (
     select p.country, p.prize, count(*)::int as n from public.prize_winners p
