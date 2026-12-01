@@ -371,6 +371,11 @@ h1{margin:12px 0 0;font-size:54px;line-height:1.02;font-weight:300;letter-spacin
 @media (max-width:820px){.lead-more{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.lead-more{grid-template-columns:minmax(0,1fr)}}
 .lead-toggle{display:flex;justify-content:center;margin:2px 0 10px}
+/* Winners tab: the leaders fold down to the CEO's card and one row (phones already show one row that scrolls sideways) */
+@media (min-width:1241px){.win-lead .lead-grid>.li:nth-child(n+6){display:none}}
+@media (min-width:1101px) and (max-width:1240px){.win-lead .lead-grid>.li:nth-child(n+5){display:none}}
+@media (min-width:821px) and (max-width:1100px){.win-lead .lead-grid>.li:nth-child(n+4){display:none}}
+@media (min-width:641px) and (max-width:820px){.win-lead .lead-grid>.li:nth-child(n+3){display:none}}
 .all-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .li{display:flex;flex-direction:column;gap:12px;padding:18px 18px 14px;border-radius:12px;background:rgba(255,255,255,.32);border:1px solid rgba(108,21,30,.14)}
 .li.leader{background:#343F37;border-color:rgba(177,136,84,.6);color:#F4EEE3}
@@ -538,10 +543,10 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
 }
 @media (prefers-reduced-motion:reduce){.dot{animation:none}.wish-card{transition:none}.spin-out #treeMount,.spin-in #treeMount{animation:none}}
 </style>
-<script src="vendor/supabase.js?v=2026120119"></script>
-<script src="vendor/qrcode.min.js?v=2026120119"></script>
-<script src="config.js?v=2026120119"></script>
-<script src="wishtree.js?v=2026120119"></script>
+<script src="vendor/supabase.js?v=2026120120"></script>
+<script src="vendor/qrcode.min.js?v=2026120120"></script>
+<script src="config.js?v=2026120120"></script>
+<script src="wishtree.js?v=2026120120"></script>
 </head>
 <body>
 <a class="skip" href="#tree">Skip to the tree</a>
@@ -1261,9 +1266,12 @@ button.wv-gwho:hover b{text-decoration:underline;text-underline-offset:3px}
         '<span>' + (teamThanked(id) ? 'Thanked' : 'Thank you') + '</span></button></div></article>';
     });
     var nMore = others.length + team.length;
+    // on the Winners tab the leaders fold down: the CEO's card and one row, no "See more"
+    var winLead = state.sort === 'winners';
+    el('leaderList').classList.toggle('win-lead', winLead);
     el('leaderList').innerHTML = (ceoL ? cardHtml(ceoL) : '') +
       (senior.length ? '<div class="lead-grid">' + senior.map(archHtml).join('') + '</div>' : '') +
-      (nMore
+      (nMore && !winLead
         ? (state.leadersOpen ? '<div class="lead-more" id="leadMore">' +
             (dirMgr.length ? '<div class="lead-dir">' + dirMgr.map(cardHtml).join('') + '</div>' : '') +
             (team.length ? '<div class="team-row">' + team.join('') + '</div>' : '') + '</div>' : '') +
