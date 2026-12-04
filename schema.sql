@@ -1287,7 +1287,7 @@ create table if not exists public.prize_codes (
   id bigint generated always as identity primary key,
   country text not null check (country in ('MY', 'TH')),
   prize text not null,
-  code text not null unique check (char_length(code) between 4 and 500),
+  code text not null unique check (char_length(code) between 4 and 2000),
   expires_on date,
   added_at timestamptz not null default now(),
   added_by text,
@@ -1315,6 +1315,9 @@ create index if not exists prize_log_winner_idx on public.prize_log (winner_id);
 alter table public.prize_plan enable row level security;
 alter table public.prize_draw_days enable row level security;
 alter table public.prize_codes enable row level security;
+-- 4 Dec 2026: a prize can be paid as several links on one line (Thailand: THB 200 + THB 50), so codes can be longer
+alter table public.prize_codes drop constraint if exists prize_codes_code_check;
+alter table public.prize_codes add constraint prize_codes_code_check check (char_length(code) between 4 and 2000);
 alter table public.prize_log enable row level security;
 -- No policies on purpose: only the functions below reach these tables
 revoke all on public.prize_plan, public.prize_draw_days, public.prize_codes, public.prize_log
@@ -1801,8 +1804,10 @@ begin
     v_no := v_no + 1;
     v_line := btrim(v_line);
     continue when v_line = '';
-    if char_length(v_line) <= 500
-       and (v_line ~ '^https://[^[:space:]<>"'']{6,}$' or v_line ~ '^[A-Za-z0-9][A-Za-z0-9_-]{3,99}$') then
+    v_line := regexp_replace(v_line, '[[:space:]]+', ' ', 'g');
+    -- a code, a link, or up to 4 links on one line for a prize paid as several vouchers (Thailand: THB 200 + THB 50)
+    if char_length(v_line) <= 2000
+       and (v_line ~ '^https://[^[:space:]<>"'']{6,}( https://[^[:space:]<>"'']{6,}){0,3}$' or v_line ~ '^[A-Za-z0-9][A-Za-z0-9_-]{3,99}$') then
       v_valid := v_valid + 1;
       insert into public.prize_codes (country, prize, code, expires_on, added_by)
       values (p_country, p_prize, v_line, p_expires, v_who)

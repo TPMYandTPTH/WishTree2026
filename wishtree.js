@@ -857,7 +857,7 @@
   var WON_T = {
     en: {
       won: 'You won a {prize} Grab voucher!', sub: 'Congratulations from the Wish Tree team.', open: 'Get my code', mine: 'My Grab voucher',
-      later: 'Later', show: 'Show my code', copy: 'Copy', copied: 'Copied', openGrab: 'Open in Grab', expires: 'Use it by {date}.',
+      later: 'Later', show: 'Show my code', copy: 'Copy', copied: 'Copied', openGrab: 'Open in Grab', openPart: 'Open the {amount} voucher', copyAll: 'Copy both links', expires: 'Use it by {date}.',
       keep: 'Keep it to yourself: anyone with this code can use it.', noCode: 'Your code is on its way. Check back here later today.',
       notYours: 'This prize opens only on the phone that won it. If you changed phones or cleared your browser, don\'t worry: the Wish Tree team will contact you.',
       slow: 'Too many tries. Wait a few minutes, then try again.', err: 'Could not load your code. Check your connection and try again.',
@@ -873,7 +873,7 @@
     },
     ms: {
       won: 'Anda memenangi baucar Grab {prize}!', sub: 'Tahniah daripada pasukan Wish Tree.', open: 'Dapatkan kod saya', mine: 'Baucar Grab saya',
-      later: 'Nanti', show: 'Tunjukkan kod saya', copy: 'Salin', copied: 'Disalin', openGrab: 'Buka dalam Grab', expires: 'Gunakan sebelum {date}.',
+      later: 'Nanti', show: 'Tunjukkan kod saya', copy: 'Salin', copied: 'Disalin', openGrab: 'Buka dalam Grab', openPart: 'Buka baucar {amount}', copyAll: 'Salin kedua-dua pautan', expires: 'Gunakan sebelum {date}.',
       keep: 'Simpan untuk diri sendiri: sesiapa yang ada kod ini boleh menggunakannya.', noCode: 'Kod anda sedang disediakan. Semak semula di sini nanti hari ini.',
       notYours: 'Hadiah ini hanya boleh dibuka pada telefon yang memenanginya. Jika anda menukar telefon atau mengosongkan pelayar, jangan risau: pasukan Wish Tree akan menghubungi anda.',
       slow: 'Terlalu banyak cubaan. Tunggu beberapa minit, kemudian cuba lagi.', err: 'Kod anda tidak dapat dimuatkan. Semak sambungan anda dan cuba lagi.',
@@ -889,7 +889,7 @@
     },
     th: {
       won: 'คุณได้รับบัตรกำนัล Grab มูลค่า {prize}!', sub: 'ขอแสดงความยินดีจากทีม Wish Tree', open: 'รับรหัสของฉัน', mine: 'บัตรกำนัล Grab ของฉัน',
-      later: 'ไว้ทีหลัง', show: 'แสดงรหัสของฉัน', copy: 'คัดลอก', copied: 'คัดลอกแล้ว', openGrab: 'เปิดใน Grab', expires: 'ใช้ได้ถึง {date}',
+      later: 'ไว้ทีหลัง', show: 'แสดงรหัสของฉัน', copy: 'คัดลอก', copied: 'คัดลอกแล้ว', openGrab: 'เปิดใน Grab', openPart: 'เปิดบัตรกำนัล {amount}', copyAll: 'คัดลอกทั้งสองลิงก์', expires: 'ใช้ได้ถึง {date}',
       keep: 'โปรดเก็บไว้เป็นความลับ ใครก็ตามที่มีรหัสนี้สามารถใช้ได้', noCode: 'รหัสของคุณกำลังจะมา กลับมาตรวจสอบที่นี่อีกครั้งในวันนี้',
       notYours: 'รางวัลนี้เปิดได้เฉพาะบนโทรศัพท์ที่ได้รับรางวัลเท่านั้น หากคุณเปลี่ยนโทรศัพท์หรือล้างข้อมูลเบราว์เซอร์ ไม่ต้องกังวล ทีม Wish Tree จะติดต่อคุณ',
       slow: 'ลองหลายครั้งเกินไป โปรดรอสักครู่แล้วลองอีกครั้ง', err: 'ไม่สามารถโหลดรหัสของคุณได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
@@ -989,7 +989,7 @@
           var act = b.getAttribute('data-wtp');
           if (act === 'close') closeDlg();
           if (act === 'copy') {
-            var code = card.querySelector('code').textContent;
+            var code = [].map.call(card.querySelectorAll('.wtp-code code'), function (c) { return c.textContent; }).join('\n');
             var done = function () { b.textContent = tt('copied'); };
             if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, function () {});
             else done();
@@ -1000,9 +1000,17 @@
               if (r.result === 'ok') {
                 x.opened = true;
                 var link = r.is_link && /^https:\/\//.test(r.code);
-                paint('<div class="wtp-code"><code>' + esc(r.code) + '</code><div class="wtp-row">' +
+                // A prize Grab sent as two links (PRIZE.parts, e.g. THB 200 + THB 50): a button for each
+                var links = link ? String(r.code).split(/\s+/).filter(function (u) { return /^https:\/\//.test(u); }) : [];
+                var parts = (PRIZE.parts && PRIZE.parts[r.prize]) || [];
+                paint('<div class="wtp-code">' + (links.length > 1
+                    ? links.map(function (u, i) {
+                        return '<code>' + esc(u) + '</code><div class="wtp-row"><a class="wtp-btn" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' +
+                          esc(parts[i] ? tt('openPart', { amount: parts[i] }) : tt('openGrab') + ' (' + (i + 1) + ')') + '</a></div>';
+                      }).join('') + '<div class="wtp-row"><button type="button" class="wtp-btn ghost" data-wtp="copy">' + esc(tt('copyAll')) + '</button></div></div>'
+                    : '<code>' + esc(r.code) + '</code><div class="wtp-row">' +
                   (link ? '<a class="wtp-btn" href="' + esc(r.code) + '" target="_blank" rel="noopener noreferrer">' + esc(tt('openGrab')) + '</a>' : '') +
-                  '<button type="button" class="wtp-btn' + (link ? ' ghost' : '') + '" data-wtp="copy">' + esc(tt('copy')) + '</button></div></div>' +
+                  '<button type="button" class="wtp-btn' + (link ? ' ghost' : '') + '" data-wtp="copy">' + esc(tt('copy')) + '</button></div></div>') +
                   (r.expires_on ? '<p><b>' + esc(tt('expires', { date: dateOf(r.expires_on) })) + '</b></p>' : '') +
                   '<p class="wtp-note">' + esc(tt('keep')) + ' ' + esc(tt('help')) + '</p>' + closeBtn);
                 track('prize_opened', { pool: x.pool || '' });

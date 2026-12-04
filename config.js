@@ -170,6 +170,9 @@ window.WISH_CFG = {
         { amount: 'THB 250', who: '1 random liker', n: 1, how: 'Lucky liker' }
       ] }
     ],
+    // A prize that Grab sent as two vouchers (links), not one: each winner gets one of each. Approvals has a box per
+    // part and pairs them line by line; the winner's phone shows a button per part. Thailand: THB 200 + THB 50.
+    parts: { 'THB 250': ['THB 200', 'THB 50'] },
     // Used only if vouchers is empty
     text: 'Every Friday from 4 December, wishes and likers win Grab vouchers.',
     // The grand prizes: listed after the vouchers, and each has its own gift in the middle under the tree (the Grab

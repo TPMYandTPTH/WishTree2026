@@ -288,9 +288,9 @@ a{color:var(--slate)}
   .likes{width:100%}
 }
 </style>
-<script src="../vendor/supabase.js?v=2026120121"></script>
-<script src="../config.js?v=2026120121"></script>
-<script src="../wishtree.js?v=2026120121"></script>
+<script src="../vendor/supabase.js?v=2026120401"></script>
+<script src="../config.js?v=2026120401"></script>
+<script src="../wishtree.js?v=2026120401"></script>
 </head>
 <body>
 <div id="demoBar" class="demo-bar" role="status" hidden><span class="pv">PREVIEW</span>Sample messages only; your decisions stay on this device. Any password opens it here. Once the Wish Tree opens, only the Approvals password does.</div>
@@ -501,9 +501,10 @@ a{color:var(--slate)}
                   <label class="fld">Prize<select id="acPrize"></select></label>
                   <label class="fld">Expires on<input id="acExp" type="date"></label>
                 </div>
-                <label class="fld">Codes or links, one per line
+                <label class="fld" id="acOne">Codes or links, one per line
                   <textarea id="acCodes" spellcheck="false" autocomplete="off" placeholder="GRAB-XXXX-XXXX&#10;https://..."></textarea>
                 </label>
+                <div id="acParts" hidden></div>
                 <div class="pz-tools">
                   <button type="submit" id="acBtn" class="btn btn-gold">Add codes</button>
                   <button type="button" id="rmCodesBtn" class="btn btn-reject">Remove unused codes</button>
@@ -1409,7 +1410,7 @@ a{color:var(--slate)}
     var dis = D.busy ? ' disabled' : '';
     if (D.shown[id]) {
       var c = D.shown[id];
-      h += '<div class="codebox"><code>' + esc(c.code) + '</code>' +
+      h += '<div class="codebox"><code>' + String(c.code).split(/\s+/).map(esc).join('<br>') + '</code>' +
         '<button type="button" class="btn btn-ghost" data-dv="copy" data-id="' + esc(id) + '">Copy</button>' +
         '<button type="button" class="btn btn-ghost" data-dv="hide-code" data-id="' + esc(id) + '">Hide</button></div>' +
         '<div class="st">Send it to BMS ' + esc(c.bms) + ' on WhatsApp' + (c.expires_on ? ' (expires ' + esc(dayLabel(c.expires_on)) + ')' : '') + '. It now counts as given.</div>';
@@ -1571,6 +1572,7 @@ a{color:var(--slate)}
       sel.innerHTML = prizes.map(function (pz) { return '<option value="' + esc(pz) + '">' + esc(pz) + '</option>'; }).join('');
       sel.setAttribute('data-country', country);
     }
+    showPartBoxes();
 
     // Draw days that can be drawn: from today up to a week ahead
     var sc = schedOf(country);
@@ -1763,10 +1765,40 @@ a{color:var(--slate)}
     ta.remove();
     return Promise.resolve();
   }
+  // A prize Grab sent as two links (config PRIZE.parts, e.g. THB 250 = THB 200 + THB 50): a box for each part
+  function partsOf(pz) { var p = (C.PRIZE || {}).parts || {}; return Array.isArray(p[pz]) && p[pz].length > 1 ? p[pz] : null; }
+  function showPartBoxes() {
+    var parts = partsOf($('acPrize').value);
+    $('acOne').hidden = !!parts;
+    var box = $('acParts');
+    box.hidden = !parts;
+    if (!parts) { box.innerHTML = ''; box.removeAttribute('data-for'); return; }
+    if (box.getAttribute('data-for') === $('acPrize').value) return;
+    box.setAttribute('data-for', $('acPrize').value);
+    box.innerHTML = '<p class="small" style="margin:0 0 8px">Each ' + esc($('acPrize').value) + ' winner gets one link of each. Paste the same number in each box, in any order: line 1 goes with line 1, and so on.</p>' +
+      parts.map(function (p, i) {
+        return '<label class="fld">' + esc(p) + ' links, one per line<textarea class="ac-part" data-part="' + i + '" spellcheck="false" autocomplete="off" placeholder="https://..."></textarea></label>';
+      }).join('');
+  }
+  function linesOf(t) { return String(t || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean); }
   function addCodes(e) {
     e.preventDefault();
     var text = $('acCodes').value;
     $('acMsg').textContent = '';
+    var parts = partsOf($('acPrize').value);
+    if (parts) {
+      var cols = [].map.call(document.querySelectorAll('#acParts .ac-part'), function (ta) { return linesOf(ta.value); });
+      var counts = cols.map(function (c) { return c.length; });
+      if (!counts[0]) { $('acMsg').textContent = 'Paste the ' + parts[0] + ' links first, one per line.'; return; }
+      if (counts.some(function (n) { return n !== counts[0]; })) {
+        $('acMsg').textContent = parts.map(function (p, i) { return p + ': ' + counts[i]; }).join(', ') + '. Paste the same number of each, so every winner gets one of each.';
+        return;
+      }
+      var bad = [];
+      cols.forEach(function (c, i) { c.forEach(function (u, n) { if (!/^https:\/\/\S{6,}$/.test(u)) bad.push(parts[i] + ' line ' + (n + 1)); }); });
+      if (bad.length) { $('acMsg').textContent = 'These don\'t look like links: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ', ...' : '') + '.'; return; }
+      text = cols[0].map(function (u, n) { return cols.map(function (c) { return c[n]; }).join(' '); }).join('\n');
+    }
     if (!text.trim()) { $('acMsg').textContent = 'Paste the codes or links first, one per line.'; return; }
     if (C.demo) { $('acMsg').textContent = 'Preview: codes can only be added once the Wish Tree is connected.'; return; }
     $('acBtn').disabled = true;
@@ -1775,7 +1807,8 @@ a{color:var(--slate)}
       r = r || {};
       if (r.result === 'ok') {
         $('acCodes').value = '';
-        var msg = 'Added ' + fmt(r.added) + ' ' + $('acPrize').value + (r.added === 1 ? ' code.' : ' codes.');
+        [].forEach.call(document.querySelectorAll('#acParts .ac-part'), function (ta) { ta.value = ''; });
+        var msg = 'Added ' + fmt(r.added) + ' ' + $('acPrize').value + (parts ? (r.added === 1 ? ' prize (' + parts.join(' + ') + ').' : ' prizes (' + parts.join(' + ') + ' each).') : (r.added === 1 ? ' code.' : ' codes.'));
         if (r.already_there) msg += ' ' + fmt(r.already_there) + ' were already there.';
         if (r.bad_count) msg += ' ' + fmt(r.bad_count) + (r.bad_count === 1 ? ' line didn\'t' : ' lines didn\'t') + ' look like a code or a link (line ' + (r.bad_lines || []).join(', ') + (r.bad_count > 20 ? ', ...' : '') + '): fix and add again.';
         if (r.given_to_waiting_winners) msg += ' ' + fmt(r.given_to_waiting_winners) + ' waiting ' + (r.given_to_waiting_winners === 1 ? 'winner' : 'winners') + ' got one.';
@@ -1834,6 +1867,7 @@ a{color:var(--slate)}
   });
   $('drawBtn').addEventListener('click', doDraw);
   $('codesForm').addEventListener('submit', addCodes);
+  $('acPrize').addEventListener('change', showPartBoxes);
   $('rmCodesBtn').addEventListener('click', removeCodes);
   $('drawCsv').addEventListener('click', function () { downloadDraw(); });
   // Prizes not received: a sheet with the Grab codes (asks again first)
