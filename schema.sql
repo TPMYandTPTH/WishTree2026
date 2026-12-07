@@ -248,9 +248,16 @@ create or replace function public.admin_set_name(p_token text, p_name text) retu
 language plpgsql security definer set search_path = '' as $$
 declare
   v_name text := btrim(regexp_replace(coalesce(p_name, ''), '[[:space:]]+', ' ', 'g'));
+  v_known text;
 begin
   if public.session_role(p_token) is distinct from 'admin' then raise exception 'not_allowed'; end if;
   if char_length(v_name) not between 1 and 40 or v_name ~ '[<>]' then raise exception 'name_required'; end if;
+  -- The same name in other capitals ("amr", "AMR") takes the spelling already in the log ("Amr"), so one person
+  -- is counted once in the reviewer table
+  select l.who into v_known from public.admin_log l
+  where lower(l.who) = lower(v_name)
+  group by l.who order by count(*) desc, l.who limit 1;
+  v_name := coalesce(v_known, v_name);
   update public.access_sessions s set who = v_name
   where s.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
   return v_name;
@@ -1997,9 +2004,11 @@ language sql stable security definer set search_path = '' as $$
          (select count(*) from public.likes l where l.kind = 'wish' and l.target_id = w.id)::int
   from public.wishes w
   where w.status = 'approved'
-  order by w.approved_at desc nulls last
+  order by w.approved_at desc nulls last, w.id
   limit 5000
 $$;
+-- The API sends at most 1,000 rows per request, so the pages read this in pages of 1,000 (.range); w.id keeps the
+-- order the same between pages when several wishes were approved at the same moment.
 
 -- Wishes whose likes are paused: the winners picked before the daily draw, until they're announced on 1 December.
 -- The pages keep them off the tree (in their real place in Most liked) and show "Likes paused" instead of the like button.

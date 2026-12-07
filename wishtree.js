@@ -1233,6 +1233,24 @@
     return Promise.resolve(list.slice(0, n).map(function (w, i) { return Object.assign(w, { place: i + 1 }); }));
   }
 
+  // The database sends at most 1,000 rows per request, so the approved wishes come in pages of 1,000 (newest first).
+  // A wish approved between two pages pushes one row into the next page: duplicates are dropped by id.
+  var WISH_PAGE = 1000;
+  function fetchApprovedRows() {
+    var all = [], seen = {};
+    function page(from) {
+      return getClient().rpc('get_approved_wishes').range(from, from + WISH_PAGE - 1).then(function (res) {
+        if (res.error) throw res.error;
+        var rows = res.data || [];
+        rows.forEach(function (w) {
+          var k = String(w.id);
+          if (!seen[k]) { seen[k] = true; all.push(w); }
+        });
+        return rows.length < WISH_PAGE || from >= 9 * WISH_PAGE ? all : page(from + WISH_PAGE);
+      });
+    }
+    return page(0);
+  }
   // Approved employee wishes, newest first
   function fetchApproved() {
     if (DEMO) {
@@ -1242,10 +1260,7 @@
       return Promise.resolve(list.sort(function (a, b) { return a.approved_at < b.approved_at ? 1 : -1; }));
     }
     return Promise.all([
-      getClient().rpc('get_approved_wishes').then(function (res) {
-        if (res.error) throw res.error;
-        return res.data || [];
-      }),
+      fetchApprovedRows(),
       fetchWinners().catch(function (err) { console.error(err); return []; }),
       getClient().rpc('get_paused_wishes').then(function (res) { return res.error ? [] : (res.data || []); }, function () { return []; })
     ]).then(function (r) {

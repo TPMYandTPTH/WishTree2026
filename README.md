@@ -28,7 +28,7 @@ Until the Supabase keys are in `config.js`, every page runs in demo mode with sa
 4. Approved messages appear on the tree and the TVs within a minute. New ones jump the TV queue with a "Just hung" label.
 5. **Approval is always on, for security:** every wish and every leader message waits on the Approvals page, and any edit (words, name, title, photo) sends it back to waiting. The database enforces this; there's no switch to turn it off. The leaders' page needs the leaders' password and the Approvals page needs the Approvals password (see **Passwords** below).
 
-**Who approved what:** everyone on the Approvals page types their name when they sign in (the password is shared). It shows at the top ("Signed in as ...", with **Change name**) and on each card as "Approved by ..." or "Set aside by ...". Only the name is kept, nothing else about the admin.
+**Who approved what:** everyone on the Approvals page types their name when they sign in (the password is shared). It shows at the top ("Signed in as ...", with **Change name**) and on each card as "Approved by ..." or "Set aside by ...". Only the name is kept, nothing else about the admin. The same name typed in other capitals ("amr", "AMR") is saved with the spelling already in the log ("Amr"), so each person is counted once in **Team numbers**.
 
 **Music:** put an MP3 in `assets/music/` and set `MUSIC.src` in `config.js` (empty = no music). Use a royalty-free track, or one TP may play in its offices. The tree and wish pages get a music button, off until someone taps it, remembered on that device. The TVs play it in a loop after one tap or key press on the screen (a small hint says so); add `?music=off` to a TV link to keep that screen quiet.
 
@@ -41,6 +41,8 @@ Until the Supabase keys are in `config.js`, every page runs in demo mode with sa
 The **Accept new wishes** switch on the Approvals page closes or reopens the campaign.
 
 ## How many cards fit, languages and the list
+
+The tree, the lists and the TV screens read the approved wishes in pages of 1,000 (`get_approved_wishes` with `.range`), because the database API sends at most 1,000 rows per request; without it the tree stopped at 1,000 wishes.
 
 - **The 3D tree holds 60 wishes** (`MAX_TAGS_3D`), plus up to 8 leaders at the top. That's the most it can hang without tags overlapping. The flat tree holds 40.
 - When a site (or "All sites") has more approved wishes than that, **a new wish hangs for its first day (up to a quarter of the tree) and the rest take turns**: every 15 minutes a different random set (the same for everyone at the same time). Nobody stays on the tree for more than a day. Likes play no part, so a popular wish can't keep its place and pull in more likes. Every wish, on the tree or not, is in the **Every wish** list under the tree, with search, Random / Newest / Most liked / Winners, and a like button. The TVs still show every wish in turn.
