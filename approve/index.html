@@ -288,9 +288,9 @@ a{color:var(--slate)}
   .likes{width:100%}
 }
 </style>
-<script src="../vendor/supabase.js?v=2026120701"></script>
-<script src="../config.js?v=2026120701"></script>
-<script src="../wishtree.js?v=2026120701"></script>
+<script src="../vendor/supabase.js?v=2026121001"></script>
+<script src="../config.js?v=2026121001"></script>
+<script src="../wishtree.js?v=2026121001"></script>
 </head>
 <body>
 <div id="demoBar" class="demo-bar" role="status" hidden><span class="pv">PREVIEW</span>Sample messages only; your decisions stay on this device. Any password opens it here. Once the Wish Tree opens, only the Approvals password does.</div>
@@ -1883,10 +1883,10 @@ a{color:var(--slate)}
       if (r.result === 'slow_down') { $('unclaimedMsg').textContent = 'That sheet was downloaded 5 times in the last hour. Try again later.'; return; }
       var rows = r.rows || [];
       if (!rows.length) { $('unclaimedMsg').textContent = 'Every approved winner has received their prize.'; return; }
-      var lines = [['Country', 'Friday', 'Prize', 'How', 'Name', 'BMS', 'Site', 'Grab code', 'Expires', 'Approved by'].map(csvCell).join(',')];
+      var lines = [['Country', 'Friday', 'Prize', 'How', 'Name', 'BMS', 'Site', 'Grab code', 'Expires', 'Open by', '30 days passed', 'Approved by'].map(csvCell).join(',')];
       rows.forEach(function (w) {
         lines.push([w.country, w.draw_day || (w.live_at ? new Date(w.live_at).toLocaleDateString('en-CA', { timeZone: KL }) : ''), w.prize, POOL[w.pool] || '',
-          w.kind === 'liker' ? 'Liker' : (w.first_name || ''), w.bms, w.site ? C.siteName(w.site) : '', w.code || 'No code yet (add codes)', w.expires_on || '', w.approved_by || ''].map(csvCell).join(','));
+          w.kind === 'liker' ? 'Liker' : (w.first_name || ''), w.bms, w.site ? C.siteName(w.site) : '', w.code || 'No code yet (add codes)', w.expires_on || '', w.claim_by || '', w.claim_expired ? 'Yes' : 'No', w.approved_by || ''].map(csvCell).join(','));
       });
       saveCsv(lines, 'wish-tree-prizes-not-received.csv');
       var noCode = rows.filter(function (w) { return !w.code; }).length;

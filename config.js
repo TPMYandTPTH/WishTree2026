@@ -187,14 +187,16 @@ window.WISH_CFG = {
     // Where a winner can get help (a WhatsApp link, for example). Shown on the "You won" card and under the Winners tab
     // once it's set; empty = no link: winners are told the Wish Tree team will contact them. Must start with https://
     contact: { url: '', label: 'Contact the Wish Tree team' },
-    tvDeadline: 'New winners every Friday. One prize per person.',
-    deadline: 'New winners show here every Friday. If you win, open the Wish Tree on the phone you used for your wish or your likes to get your Grab code.',
+    // Winners have app_settings.claim_days (30) to open their prize; keep "30 days" below in step with it
+    tvDeadline: 'New winners every Friday. One prize per person. Open your prize within 30 days.',
+    deadline: 'New winners show here every Friday. If you win, open the Wish Tree on the phone you used for your wish or your likes to get your Grab code within 30 days.',
     // How to win, shown as a short list on the prize card (label, then the words)
     ruleList: [
       ['Give likes', 'Every like you give is your way in: every Friday, lucky likers win Grab vouchers.'],
       ['Get likes', 'The most-liked wishes win every Friday. Share your wish so colleagues can like it.'],
       ['Lucky draw every Friday', 'Every approved wish has a chance, however few likes it has. The 10 most-liked are left out of it: they can win Most liked.'],
-      ['Fair play', 'One prize per person. Leaders and organizers can\'t win. Likes count until 11:59 pm on 24 December (Malaysia time).']
+      ['Fair play', 'One prize per person. Leaders and organizers can\'t win. Likes count until 11:59 pm on 24 December (Malaysia time).'],
+      ['Open it within 30 days', 'Winners have 30 days from the day they show on the Winners tab to open their prize on the Wish Tree. After that, it expires.']
     ],
     // Used only if ruleList is empty
     rules: 'One prize per person. Leaders and organizers can\'t win. A winning wish leaves the like race. The Wish Tree team checks every winner before they show here. Likes count until 11:59 pm on 24 December (Malaysia time).'

@@ -858,6 +858,7 @@
     en: {
       won: 'You won a {prize} Grab voucher!', sub: 'Congratulations from the Wish Tree team.', open: 'Get my code', mine: 'My Grab voucher',
       later: 'Later', show: 'Show my code', copy: 'Copy', copied: 'Copied', openGrab: 'Open in Grab', openPart: 'Open the {amount} voucher', copyAll: 'Copy both links', expires: 'Use it by {date}.',
+      claimBy: 'Open your prize here by {date}.', expired: 'This prize had to be opened by {date}, so it has expired.',
       keep: 'Keep it to yourself: anyone with this code can use it.', noCode: 'Your code is on its way. Check back here later today.',
       notYours: 'This prize opens only on the phone that won it. If you changed phones or cleared your browser, don\'t worry: the Wish Tree team will contact you.',
       slow: 'Too many tries. Wait a few minutes, then try again.', err: 'Could not load your code. Check your connection and try again.',
@@ -874,6 +875,7 @@
     ms: {
       won: 'Anda memenangi baucar Grab {prize}!', sub: 'Tahniah daripada pasukan Wish Tree.', open: 'Dapatkan kod saya', mine: 'Baucar Grab saya',
       later: 'Nanti', show: 'Tunjukkan kod saya', copy: 'Salin', copied: 'Disalin', openGrab: 'Buka dalam Grab', openPart: 'Buka baucar {amount}', copyAll: 'Salin kedua-dua pautan', expires: 'Gunakan sebelum {date}.',
+      claimBy: 'Buka hadiah anda di sini sebelum {date}.', expired: 'Hadiah ini perlu dibuka sebelum {date}, jadi ia telah tamat tempoh.',
       keep: 'Simpan untuk diri sendiri: sesiapa yang ada kod ini boleh menggunakannya.', noCode: 'Kod anda sedang disediakan. Semak semula di sini nanti hari ini.',
       notYours: 'Hadiah ini hanya boleh dibuka pada telefon yang memenanginya. Jika anda menukar telefon atau mengosongkan pelayar, jangan risau: pasukan Wish Tree akan menghubungi anda.',
       slow: 'Terlalu banyak cubaan. Tunggu beberapa minit, kemudian cuba lagi.', err: 'Kod anda tidak dapat dimuatkan. Semak sambungan anda dan cuba lagi.',
@@ -890,6 +892,7 @@
     th: {
       won: 'คุณได้รับบัตรกำนัล Grab มูลค่า {prize}!', sub: 'ขอแสดงความยินดีจากทีม Wish Tree', open: 'รับรหัสของฉัน', mine: 'บัตรกำนัล Grab ของฉัน',
       later: 'ไว้ทีหลัง', show: 'แสดงรหัสของฉัน', copy: 'คัดลอก', copied: 'คัดลอกแล้ว', openGrab: 'เปิดใน Grab', openPart: 'เปิดบัตรกำนัล {amount}', copyAll: 'คัดลอกทั้งสองลิงก์', expires: 'ใช้ได้ถึง {date}',
+      claimBy: 'เปิดรับรางวัลที่นี่ได้ถึง {date}', expired: 'รางวัลนี้ต้องเปิดรับภายใน {date} จึงหมดอายุแล้ว',
       keep: 'โปรดเก็บไว้เป็นความลับ ใครก็ตามที่มีรหัสนี้สามารถใช้ได้', noCode: 'รหัสของคุณกำลังจะมา กลับมาตรวจสอบที่นี่อีกครั้งในวันนี้',
       notYours: 'รางวัลนี้เปิดได้เฉพาะบนโทรศัพท์ที่ได้รับรางวัลเท่านั้น หากคุณเปลี่ยนโทรศัพท์หรือล้างข้อมูลเบราว์เซอร์ ไม่ต้องกังวล ทีม Wish Tree จะติดต่อคุณ',
       slow: 'ลองหลายครั้งเกินไป โปรดรอสักครู่แล้วลองอีกครั้ง', err: 'ไม่สามารถโหลดรหัสของคุณได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง',
@@ -940,7 +943,8 @@
         document.head.appendChild(st);
       }
       var p = list[0];
-      var allOpened = list.every(function (x) { return x.opened; });
+      // A prize opened, or not opened in time (claim_by passed), gets the small "My Grab voucher" button
+      var allOpened = list.every(function (x) { return x.opened || x.expired; });
       var bar = document.createElement('div');
       bar.id = 'wtpBar';
       bar.className = 'wtp-bar' + (allOpened ? ' small' : '');
@@ -948,7 +952,7 @@
       bar.setAttribute('aria-label', tt('mine'));
       bar.innerHTML = allOpened
         ? '<button type="button" class="wtp-btn" data-wtp="open">' + GIFT_SVG + esc(tt('mine')) + '</button>'
-        : '<span class="wtp-ic">' + GIFT_SVG + '</span><div class="wtp-txt"><b>' + esc(tt(p.pool === 'grand' ? 'wonGrand' : 'won', { prize: p.prize })) + '</b><span>' + esc(tt('sub')) + '</span></div>' +
+        : '<span class="wtp-ic">' + GIFT_SVG + '</span><div class="wtp-txt"><b>' + esc(tt(p.pool === 'grand' ? 'wonGrand' : 'won', { prize: p.prize })) + '</b><span>' + esc(tt('sub')) + (p.claim_by && !p.opened ? ' ' + esc(tt('claimBy', { date: dateOf(p.claim_by) })) : '') + '</span></div>' +
           '<button type="button" class="wtp-btn" data-wtp="open">' + esc(tt(p.pool === 'grand' ? 'details' : 'open')) + '</button>' +
           '<button type="button" class="wtp-btn ghost" data-wtp="later">' + esc(tt('later')) + '</button>';
       document.body.appendChild(bar);
@@ -977,11 +981,13 @@
         var cUrl = prizeContactUrl();
         var contactLink = cUrl ? '<a class="wtp-btn ghost" href="' + esc(cUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(tt('contact')) + '</a>' : '';
         var closeBtn = '<div class="wtp-row">' + contactLink + '<button type="button" class="wtp-btn ghost" data-wtp="close">' + esc(tt('close')) + '</button></div>';
+        var claimLine = x.claim_by && !x.opened ? '<p><b>' + esc(tt('claimBy', { date: dateOf(x.claim_by) })) + '</b></p>' : '';
         if (x.pool === 'grand') { paint('<p>' + esc(tt('grandNext')) + '</p>' + closeBtn); track('prize_grand_seen', {}); }
+        else if (x.expired) paint('<p class="wtp-err" role="alert">' + esc(tt('expired', { date: dateOf(x.claim_by) })) + '</p>' + closeBtn);
         else paint(x.has_code
-          ? '<p>' + esc(tt('keep')) + '</p><div class="wtp-row"><button type="button" class="wtp-btn" data-wtp="reveal">' + esc(tt('show')) + '</button>' +
+          ? claimLine + '<p>' + esc(tt('keep')) + '</p><div class="wtp-row"><button type="button" class="wtp-btn" data-wtp="reveal">' + esc(tt('show')) + '</button>' +
             '<button type="button" class="wtp-btn ghost" data-wtp="close">' + esc(tt('close')) + '</button></div>'
-          : '<p>' + esc(tt('noCode')) + '</p>' + closeBtn);
+          : '<p>' + esc(tt('noCode')) + '</p>' + claimLine + closeBtn);
         d.addEventListener('click', function (e) {
           if (e.target === d) { closeDlg(); return; }
           var b = e.target.closest ? e.target.closest('[data-wtp]') : null;
@@ -1016,7 +1022,8 @@
                 track('prize_opened', { pool: x.pool || '' });
                 return;
               }
-              var msg = r.result === 'no_code_yet' ? tt('noCode') : r.result === 'slow_down' ? tt('slow') : r.result === 'not_yours' ? tt('notYours') : tt('err');
+              if (r.result === 'claim_expired') x.expired = true;
+              var msg = r.result === 'claim_expired' ? tt('expired', { date: dateOf(r.claim_by) }) : r.result === 'no_code_yet' ? tt('noCode') : r.result === 'slow_down' ? tt('slow') : r.result === 'not_yours' ? tt('notYours') : tt('err');
               paint('<p class="wtp-err" role="alert">' + esc(msg) + '</p>' + closeBtn);
             }).catch(function (err) {
               console.error(err);

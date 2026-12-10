@@ -44,6 +44,9 @@ update public.app_settings set likes_close_at = '2026-12-24 23:59:59+08' where l
 alter table public.app_settings drop column if exists allowed_domains;
 alter table public.app_settings drop column if exists max_wishes_per_person;
 alter table public.app_settings drop column if exists leaders_need_approval;
+-- How many days a winner has to open their prize on their phone, counted from the day it goes live (10 Dec 2026: 30).
+-- Change it in Table Editor > app_settings.
+alter table public.app_settings add column if not exists claim_days int not null default 30 check (claim_days between 1 and 365);
 insert into public.app_settings (id) values (1) on conflict (id) do nothing;
 
 
@@ -1904,7 +1907,8 @@ begin
   into v_rows, v_n
   from (
     select p.id, p.country, p.draw_day, p.live_at, p.prize, p.pool, p.kind, p.bms,
-           w.first_name, w.site, p.approved_by, c.code, c.expires_on
+           w.first_name, w.site, p.approved_by, c.code, c.expires_on,
+           public.prize_claim_by(p.live_at) as claim_by, not public.prize_claim_open(p.live_at) as claim_expired
     from public.prize_winners p
     left join public.wishes w on w.id = p.wish_id
     left join public.prize_codes c on c.winner_id = p.id
@@ -1942,7 +1946,20 @@ begin
 end
 $$;
 
--- This phone's prizes that are live (no codes here). Answers {result: 'ok', prizes: [...]} or 'slow_down'.
+-- The last day a winner can open their prize: app_settings.claim_days (30) after the day it went live (Malaysia date).
+-- It can be opened until 11:59 pm Malaysia time that day. Once opened, it can be seen again any time.
+create or replace function public.prize_claim_by(p_live timestamptz) returns date
+language sql stable security definer set search_path = '' as $$
+  select (coalesce(p_live, now()) at time zone 'Asia/Kuala_Lumpur')::date
+         + coalesce((select s.claim_days from public.app_settings s where s.id = 1), 30)
+$$;
+create or replace function public.prize_claim_open(p_live timestamptz) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select now() < ((public.prize_claim_by(p_live) + 1)::timestamp at time zone 'Asia/Kuala_Lumpur')
+$$;
+
+-- This phone's prizes that are live (no codes here), with the last day to open each one (claim_by) and whether that
+-- day has passed without it being opened (expired). Answers {result: 'ok', prizes: [...]} or 'slow_down'.
 create or replace function public.my_prizes(p_device text, p_keys json) returns json
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1953,7 +1970,9 @@ begin
   end if;
   select coalesce(json_agg(x order by x.live_at desc), '[]'::json) into v_out from (
     select p.id, p.kind, p.prize, p.pool, p.reason, p.draw_day, p.live_at,
-           c.id is not null as has_code, c.expires_on, c.given_at is not null as opened
+           c.id is not null as has_code, c.expires_on, c.given_at is not null as opened,
+           case when p.pool <> 'grand' then public.prize_claim_by(p.live_at) end as claim_by,
+           p.pool <> 'grand' and c.given_at is null and not public.prize_claim_open(p.live_at) as expired
     from public.prize_winners p
     left join public.prize_codes c on c.winner_id = p.id
     where p.status in ('approved', 'sent') and p.live_at <= now()
@@ -1963,7 +1982,8 @@ end
 $$;
 
 -- Open a prize on the winner's phone. Answers {result: 'ok', code, is_link, prize, expires_on} or
--- 'not_found' | 'not_yours' | 'no_code_yet' | 'slow_down'. Every try is logged.
+-- 'not_found' | 'not_yours' | 'claim_expired' (not opened within app_settings.claim_days; the team can still send it
+-- from Approvals) | 'no_code_yet' | 'slow_down'. Every try is logged.
 create or replace function public.reveal_prize(p_device text, p_keys json, p_id bigint) returns json
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1983,7 +2003,11 @@ begin
     return json_build_object('result', 'not_yours');
   end if;
   select * into c from public.prize_codes x where x.winner_id = w.id for update;
-  if not found then return json_build_object('result', 'no_code_yet', 'prize', w.prize); end if;
+  if (c.id is null or c.given_at is null) and not public.prize_claim_open(w.live_at) then
+    insert into public.prize_log (who, action, winner_id, conn) values ('phone', 'open_expired', w.id, v_conn);
+    return json_build_object('result', 'claim_expired', 'prize', w.prize, 'claim_by', public.prize_claim_by(w.live_at));
+  end if;
+  if c.id is null then return json_build_object('result', 'no_code_yet', 'prize', w.prize); end if;
   update public.prize_codes x
   set given_at = coalesce(x.given_at, now()), given_how = coalesce(x.given_how, 'phone'), views = x.views + 1
   where x.id = c.id;
@@ -2127,6 +2151,8 @@ revoke execute on function public.prize_liker_pool(text) from public, anon, auth
 revoke execute on function public.prize_assign_code(bigint) from public, anon, authenticated;
 revoke execute on function public.prize_draw_pool(text, text, date, int, text, bigint) from public, anon, authenticated;
 revoke execute on function public.prize_owner(bigint, text, json) from public, anon, authenticated;
+revoke execute on function public.prize_claim_by(timestamptz) from public, anon, authenticated;
+revoke execute on function public.prize_claim_open(timestamptz) from public, anon, authenticated;
 revoke execute on function public.prize_daily_left() from public, anon, authenticated;
 revoke execute on function public.prize_draw_grand(text, int, text, date, bigint) from public, anon, authenticated;
 grant execute on function public.admin_prize_draw_grand(text) to anon, authenticated;
